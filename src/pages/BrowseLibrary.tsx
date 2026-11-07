@@ -27,15 +27,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SetDetailSheet } from "@/components/sets/SetDetailSheet";
+import { SET_TYPE_LABELS } from "@/lib/set-types";
 
 type LibrarySet = Tables<"library_sets">;
-
-const SET_TYPE_LABELS: Record<string, string> = {
-  base: "Base",
-  insert: "Insert",
-  rainbow: "Rainbow",
-  multi_year_insert: "Multi-Year Insert",
-};
 
 export default function BrowseLibrary() {
   const { user, isAdmin } = useAuth();

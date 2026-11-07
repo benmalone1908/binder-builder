@@ -14,8 +14,7 @@ import {
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-
-export type StatusFilter = "all" | "need" | "pending" | "owned";
+import { STATUS_FILTER_LABELS, STATUS_LABELS, type StatusFilter } from "@/lib/status";
 
 interface ChecklistStats {
   total: number;
@@ -83,10 +82,7 @@ export function ChecklistToolbar({
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="h-8 gap-1.5">
               <span className="text-xs font-medium">
-                {statusFilter === "all" && "All"}
-                {statusFilter === "need" && "Need"}
-                {statusFilter === "pending" && "Pending"}
-                {statusFilter === "owned" && "Have"}
+                {STATUS_FILTER_LABELS[statusFilter]}
               </span>
               <ChevronDown className="h-3 w-3 opacity-50" />
             </Button>
@@ -96,25 +92,25 @@ export function ChecklistToolbar({
               onClick={() => onStatusFilterChange("all")}
               className={cn("text-xs", statusFilter === "all" && "bg-accent")}
             >
-              All
+              {STATUS_FILTER_LABELS.all}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => onStatusFilterChange("need")}
               className={cn("text-xs", statusFilter === "need" && "bg-accent")}
             >
-              Need
+              {STATUS_FILTER_LABELS.need}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => onStatusFilterChange("pending")}
               className={cn("text-xs", statusFilter === "pending" && "bg-accent")}
             >
-              Pending
+              {STATUS_FILTER_LABELS.pending}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => onStatusFilterChange("owned")}
               className={cn("text-xs", statusFilter === "owned" && "bg-accent")}
             >
-              Have
+              {STATUS_FILTER_LABELS.owned}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -173,19 +169,19 @@ export function ChecklistToolbar({
                   onClick={() => onBulkStatusChange("need")}
                   className="text-xs"
                 >
-                  Mark as Need
+                  Mark as {STATUS_LABELS.need}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => onBulkStatusChange("pending")}
                   className="text-xs"
                 >
-                  Mark as Pending
+                  Mark as {STATUS_LABELS.pending}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => onBulkStatusChange("owned")}
                   className="text-xs"
                 >
-                  Mark as Have
+                  Mark as {STATUS_LABELS.owned}
                 </DropdownMenuItem>
                 {isMultiYear && onBulkYearChange && (
                   <>

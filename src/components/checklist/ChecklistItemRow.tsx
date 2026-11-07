@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { STATUS_LABELS, statusLabel } from "@/lib/status";
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
@@ -103,7 +104,7 @@ export function ChecklistItemRow({
     }
 
     onStatusChange(item.id, newStatus);
-    toast.success(`Card ${newStatus}`);
+    toast.success(`Card marked ${statusLabel(newStatus)}`);
   }
 
   function cycleStatus() {
@@ -159,21 +160,21 @@ export function ChecklistItemRow({
     {
       status: "need" as const,
       Icon: Ban,
-      title: "Mark as Need",
+      title: `Mark as ${STATUS_LABELS.need}`,
       activeClass: "text-muted-foreground bg-muted/50",
       inactiveClass: "text-muted-foreground/20 hover:text-muted-foreground/60",
     },
     {
       status: "pending" as const,
       Icon: Timer,
-      title: "Mark as Pending",
+      title: `Mark as ${STATUS_LABELS.pending}`,
       activeClass: "text-amber-600 bg-amber-50",
       inactiveClass: "text-amber-600/20 hover:text-amber-600/60",
     },
     {
       status: "owned" as const,
       Icon: CheckCircle2,
-      title: "Mark as Owned",
+      title: `Mark as ${STATUS_LABELS.owned}`,
       activeClass: "text-[#F97316] bg-[#F97316]/10",
       inactiveClass: "text-[#F97316]/20 hover:text-[#F97316]/60",
     },

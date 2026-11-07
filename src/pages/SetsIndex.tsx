@@ -33,6 +33,7 @@ import { DeleteSetDialog } from "@/components/sets/DeleteSetDialog";
 import { CoverImageDialog } from "@/components/sets/CoverImageDialog";
 import { SetDetailSheet } from "@/components/sets/SetDetailSheet";
 import { GlobalSearchModal } from "@/components/sets/GlobalSearchModal";
+import { SET_TYPE_LABELS } from "@/lib/set-types";
 
 type SetRow = Tables<"library_sets">;
 type CollectionRow = Tables<"user_collections">;
@@ -59,13 +60,6 @@ interface CollectionWithStats extends CollectionRow {
   pendingCards: number;
   percentage: number;
 }
-
-const SET_TYPE_LABELS: Record<string, string> = {
-  base: "Base",
-  insert: "Insert",
-  rainbow: "Rainbow",
-  multi_year_insert: "Multi-Year",
-};
 
 export default function SetsIndex() {
   const navigate = useNavigate();

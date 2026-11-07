@@ -43,10 +43,7 @@ import { AddParallelDialog } from "@/components/checklist/AddParallelDialog";
 import { SerialNumberDialog } from "@/components/checklist/SerialNumberDialog";
 import { BulkStatusDialog } from "@/components/checklist/BulkStatusDialog";
 import { ChangeYearDialog } from "@/components/checklist/ChangeYearDialog";
-import {
-  ChecklistToolbar,
-  type StatusFilter,
-} from "@/components/checklist/ChecklistToolbar";
+import { ChecklistToolbar } from "@/components/checklist/ChecklistToolbar";
 import { ChecklistItemRow } from "@/components/checklist/ChecklistItemRow";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -57,16 +54,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SET_TYPE_LABELS } from "@/lib/set-types";
+import { statusLabel, type StatusFilter } from "@/lib/status";
 
 type SetRow = Tables<"library_sets">;
 type ChecklistItem = Tables<"library_checklist_items">;
-
-const SET_TYPE_LABELS: Record<string, string> = {
-  base: "Base",
-  insert: "Insert",
-  rainbow: "Rainbow",
-  multi_year_insert: "Multi-Year Insert",
-};
 
 function compareCardNumbers(a: string, b: string): number {
   const regex = /^(.*?)(\d+)$/;
@@ -489,7 +481,7 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
       prev.map((i) => (selectedIds.has(i.id) ? { ...i, status: newStatus } : i))
     );
     setSelectedIds(new Set());
-    toast.success(`Updated ${ids.length} cards to "${newStatus}"`);
+    toast.success(`Updated ${ids.length} cards to "${statusLabel(newStatus)}"`);
   }
 
   async function handleBulkDelete() {

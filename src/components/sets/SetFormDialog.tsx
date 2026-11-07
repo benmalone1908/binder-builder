@@ -34,15 +34,9 @@ import {
 import { ComboboxWithCreate } from "@/components/shared/ComboboxWithCreate";
 import { CoverImageInput } from "@/components/shared/CoverImageInput";
 import { CollectionMultiSelect } from "@/components/shared/CollectionMultiSelect";
+import { SET_TYPE_LABELS } from "@/lib/set-types";
 
 type SetRow = Tables<"library_sets">;
-
-const SET_TYPE_LABELS: Record<string, string> = {
-  base: "Base",
-  insert: "Insert",
-  rainbow: "Rainbow",
-  multi_year_insert: "Multi-Year Insert",
-};
 
 interface SetFormDialogProps {
   open: boolean;

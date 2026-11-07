@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SET_TYPE_LABELS } from "@/lib/set-types";
 
 type SetRow = Tables<"library_sets">;
 
@@ -17,13 +18,6 @@ const SET_TYPE_COLORS: Record<string, { bg: string; text: string; border: string
   insert: { bg: "bg-sky-50", text: "text-sky-900", border: "border-sky-300", accent: "bg-sky-100" },
   rainbow: { bg: "bg-slate-50", text: "text-slate-800", border: "border-slate-400", accent: "bg-slate-100" },
   multi_year_insert: { bg: "bg-slate-50", text: "text-slate-800", border: "border-slate-400", accent: "bg-slate-100" },
-};
-
-const SET_TYPE_LABELS: Record<string, string> = {
-  base: "Base",
-  insert: "Insert",
-  rainbow: "Rainbow",
-  multi_year_insert: "Multi-Year",
 };
 
 interface SetStats {

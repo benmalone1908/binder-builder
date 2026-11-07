@@ -23,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { SET_TYPE_LABELS } from "@/lib/set-types";
 
 type SetRow = Tables<"library_sets">;
 type ChecklistItem = Tables<"library_checklist_items">;
@@ -30,13 +31,6 @@ type ChecklistItem = Tables<"library_checklist_items">;
 interface SearchResult extends ChecklistItem {
   set: SetRow;
 }
-
-const SET_TYPE_LABELS: Record<string, string> = {
-  base: "Base",
-  insert: "Insert",
-  rainbow: "Rainbow",
-  multi_year_insert: "Multi-Year Insert",
-};
 
 export default function CardSearch() {
   const { user } = useAuth();
