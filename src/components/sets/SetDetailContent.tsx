@@ -58,21 +58,14 @@ import { SET_TYPE_LABELS } from "@/lib/set-types";
 import { statusLabel, type StatusFilter } from "@/lib/status";
 
 type SetRow = Tables<"library_sets">;
-type ChecklistItem = Tables<"library_checklist_items">;
-
-function compareCardNumbers(a: string, b: string): number {
-  const regex = /^(.*?)(\d+)$/;
-  const matchA = a.match(regex);
-  const matchB = b.match(regex);
-
-  if (matchA && matchB) {
-    const prefixCmp = matchA[1].localeCompare(matchB[1]);
-    if (prefixCmp !== 0) return prefixCmp;
-    return parseInt(matchA[2]) - parseInt(matchB[2]);
-  }
-
-  return a.localeCompare(b);
-}
+import {
+  computeStats,
+  filterChecklistItems,
+  groupByYear,
+  mergeUserStatus,
+  sortChecklistItems,
+  type ChecklistItem,
+} from "@/lib/checklist";
 
 interface SetDetailContentProps {
   setId: string;
@@ -127,14 +120,6 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
     if (!setId) return;
     setLoading(true);
 
-    const queries: [
-      ReturnType<typeof supabase.from<"library_sets">>,
-      ReturnType<typeof supabase.from<"library_checklist_items">>,
-    ] = [
-      supabase.from("library_sets").select("*").eq("id", setId).single() as any,
-      supabase.from("library_checklist_items").select("*").eq("library_set_id", setId) as any,
-    ];
-
     const [setResult, itemsResult] = await Promise.all([
       supabase.from("library_sets").select("*").eq("id", setId).single(),
       supabase.from("library_checklist_items").select("*").eq("library_set_id", setId),
@@ -149,43 +134,19 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
       return;
     }
 
-    let mergedItems = itemsResult.data || [];
+    const libraryItems = itemsResult.data || [];
+    let userStatuses: Array<{ library_checklist_item_id: string; status: ChecklistItem["status"]; serial_owned: string | null }> = [];
 
-    // Load user's card statuses and merge them into items
-    if (user) {
-      const itemIds = mergedItems.map((i) => i.id);
-      if (itemIds.length > 0) {
-        const { data: userStatuses } = await supabase
-          .from("user_card_status")
-          .select("library_checklist_item_id, status, serial_owned")
-          .eq("user_id", user.id)
-          .in("library_checklist_item_id", itemIds);
-
-        if (userStatuses && userStatuses.length > 0) {
-          const statusMap = new Map(
-            userStatuses.map((s) => [s.library_checklist_item_id, s])
-          );
-          mergedItems = mergedItems.map((item) => {
-            const userStatus = statusMap.get(item.id);
-            if (userStatus) {
-              return {
-                ...item,
-                status: userStatus.status,
-                serial_owned: userStatus.serial_owned ?? item.serial_owned,
-              };
-            }
-            // Default status for cards without user_card_status entry
-            return { ...item, status: "need" as const };
-          });
-        } else {
-          // No user statuses at all - all cards are 'need'
-          mergedItems = mergedItems.map((item) => ({
-            ...item,
-            status: "need" as const,
-          }));
-        }
-      }
+    if (user && libraryItems.length > 0) {
+      const { data } = await supabase
+        .from("user_card_status")
+        .select("library_checklist_item_id, status, serial_owned")
+        .eq("user_id", user.id)
+        .in("library_checklist_item_id", libraryItems.map((i) => i.id));
+      userStatuses = data || [];
     }
+
+    const mergedItems = mergeUserStatus(libraryItems, userStatuses);
 
     setSet(setResult.data);
     setItems(mergedItems);
@@ -200,13 +161,7 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
   const isMultiYear = set?.set_type === "multi_year_insert";
   const isRainbow = set?.set_type === "rainbow";
 
-  const stats = useMemo(() => {
-    const total = items.length;
-    const owned = items.filter((i) => i.status === "owned").length;
-    const pending = items.filter((i) => i.status === "pending").length;
-    const need = items.filter((i) => i.status === "need").length;
-    return { total, owned, pending, need };
-  }, [items]);
+  const stats = useMemo(() => computeStats(items), [items]);
 
   const availableYears = useMemo(() => {
     if (!isMultiYear) return [];
@@ -252,85 +207,22 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
   }, [availableYears]);
 
   const filteredAndSorted = useMemo(() => {
-    let result = [...items];
-
-    // When searching, show all statuses; otherwise apply status filter
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      result = result.filter(
-        (i) =>
-          i.card_number.toLowerCase().includes(term) ||
-          i.player_name.toLowerCase().includes(term) ||
-          (i.team && i.team.toLowerCase().includes(term))
-      );
-    } else if (statusFilter !== "all") {
-      result = result.filter((i) => i.status === statusFilter);
-    }
-
+    let result = filterChecklistItems(items, { search: searchTerm, status: statusFilter });
     if (isMultiYear && yearFilter !== "all") {
       result = result.filter((i) => i.year === yearFilter);
     }
+    return sortChecklistItems(result, set?.set_type ?? "base");
+  }, [items, statusFilter, searchTerm, isMultiYear, yearFilter, set?.set_type]);
 
-    // Sort by parallel print run (descending) for rainbow sets, otherwise by card number
-    if (isRainbow) {
-      result.sort((a, b) => {
-        // First: Check if manual ordering is set
-        const aHasOrder = a.display_order !== null && a.display_order !== undefined;
-        const bHasOrder = b.display_order !== null && b.display_order !== undefined;
-
-        // If both have display_order, sort by that
-        if (aHasOrder && bHasOrder) {
-          return a.display_order! - b.display_order!;
-        }
-
-        // If only one has display_order, items with display_order come first
-        if (aHasOrder) return -1;
-        if (bHasOrder) return 1;
-
-        // Neither has display_order: use automatic sorting
-        // Cards without print run (base/unnumbered) come first
-        const aHasRun = a.parallel_print_run && a.parallel_print_run.trim();
-        const bHasRun = b.parallel_print_run && b.parallel_print_run.trim();
-
-        if (!aHasRun && !bHasRun) return 0;
-        if (!aHasRun) return -1; // a (no print run) comes before b
-        if (!bHasRun) return 1;  // b (no print run) comes before a
-
-        // Both have print runs - sort descending (largest first)
-        const aRun = parseInt(a.parallel_print_run, 10);
-        const bRun = parseInt(b.parallel_print_run, 10);
-        return bRun - aRun;
-      });
-    } else {
-      result.sort((a, b) => compareCardNumbers(a.card_number, b.card_number));
-    }
-
-    return result;
-  }, [items, statusFilter, searchTerm, isMultiYear, yearFilter, isRainbow]);
-
+  // Rendering below still builds its own parallel sub-headers from each year's items;
+  // only the year bucketing/ordering comes from lib.
   const cardsByYear = useMemo(() => {
     if (!isMultiYear || yearFilter !== "all") return null;
-
-    const groups = new Map<number | null, ChecklistItem[]>();
-    filteredAndSorted.forEach((item) => {
-      const year = item.year;
-      if (!groups.has(year)) {
-        groups.set(year, []);
-      }
-      groups.get(year)!.push(item);
-    });
-
-    const sortedYears = Array.from(groups.keys()).sort((a, b) => {
-      if (a === null) return 1;
-      if (b === null) return -1;
-      return a - b;
-    });
-
-    return sortedYears.map((year) => ({
-      year,
-      items: groups.get(year)!,
+    return groupByYear(filteredAndSorted, items).map((g) => ({
+      year: g.year,
+      items: g.groups.flatMap((pg) => pg.items),
     }));
-  }, [isMultiYear, yearFilter, filteredAndSorted]);
+  }, [isMultiYear, yearFilter, filteredAndSorted, items]);
 
   function toggleYearExpanded(year: number | null) {
     setExpandedYears((prev) => {
@@ -362,12 +254,10 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
   }
 
   function handleSerialNumberCapture(itemId: string, parallel: string | null, printRun: string | null) {
-    console.log('handleSerialNumberCapture called!', { itemId, parallel, printRun });
     setSerialDialogData({ itemId, parallel, printRun });
     setSerialDialogOpen(true);
   }
 
-  console.log('SetDetailContent render - handleSerialNumberCapture exists:', !!handleSerialNumberCapture);
 
   async function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
