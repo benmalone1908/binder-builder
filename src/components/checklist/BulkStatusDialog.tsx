@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Tables } from "@/integrations/supabase/types";
+import type { ChecklistItem } from "@/lib/checklist";
+import { STATUS_LABELS, type CardStatus } from "@/lib/status";
 import {
   Dialog,
   DialogContent,
@@ -26,8 +27,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type ChecklistItem = Tables<"library_checklist_items">;
-type CardStatus = "need" | "pending" | "owned";
 
 interface MatchResult {
   card_number: string;
@@ -97,7 +96,7 @@ export function BulkStatusDialog({
       return;
     }
 
-    toast.success(`Updated ${toUpdate.length} cards to "${targetStatus}"`);
+    toast.success(`Updated ${toUpdate.length} cards to "${STATUS_LABELS[targetStatus]}"`);
     setUpdating(false);
     handleClose(false);
   }
@@ -118,7 +117,7 @@ export function BulkStatusDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-xl max-h-[80vh] flex flex-col">
+      <DialogContent className="sm:max-w-xl max-h-[80vh] flex flex-col" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Bulk Status Update</DialogTitle>
         </DialogHeader>
@@ -175,7 +174,7 @@ export function BulkStatusDialog({
                 )}
                 {alreadyCorrect > 0 && (
                   <span className="text-xs text-muted-foreground">
-                    {alreadyCorrect} already "{targetStatus}"
+                    {alreadyCorrect} already "{STATUS_LABELS[targetStatus]}"
                   </span>
                 )}
                 {willUpdate > 0 && (
@@ -207,7 +206,7 @@ export function BulkStatusDialog({
                         </TableCell>
                         <TableCell>
                           {m.matched ? (
-                            <span className="text-sm">{m.matched.status}</span>
+                            <span className="text-sm">{STATUS_LABELS[m.matched.status]}</span>
                           ) : (
                             "—"
                           )}
@@ -235,7 +234,7 @@ export function BulkStatusDialog({
                 >
                   {updating
                     ? "Updating..."
-                    : `Update ${willUpdate} Cards to "${targetStatus}"`}
+                    : `Update ${willUpdate} Cards to "${STATUS_LABELS[targetStatus]}"`}
                 </Button>
               </div>
             </>

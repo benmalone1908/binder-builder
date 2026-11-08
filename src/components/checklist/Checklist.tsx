@@ -83,6 +83,13 @@ export function Checklist({ setId, readOnly = false, highlightItemId, headerActi
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [serialItem, setSerialItem] = useState<ChecklistItem | null>(null);
 
+  // Selection is dropped on every view change so bulk actions never hit rows the user can't see.
+  const changeView = useCallback((nextSearch: string, nextFilter: StatusFilter) => {
+    setSearch(nextSearch);
+    setStatusFilter(nextFilter);
+    setSelectedIds(new Set());
+  }, []);
+
   useEffect(() => {
     const timers = leaveTimers.current;
     return () => timers.forEach(clearTimeout);
@@ -134,13 +141,12 @@ export function Checklist({ setId, readOnly = false, highlightItemId, headerActi
     if (!target) return;
     handledHighlight.current = highlightItemId;
     if (!matchingIds.has(target.id)) {
-      setSearch("");
-      setStatusFilter("all");
+      changeView("", "all");
     } else if (multiYear && !expandedYears.has(target.year)) {
       setExpansion((prev) => ({ ...prev, years: new Set(prev.years).add(target.year) }));
     }
     setHighlightedId(target.id);
-  }, [highlightItemId, set, items, matchingIds, multiYear, expandedYears]);
+  }, [highlightItemId, set, items, matchingIds, multiYear, expandedYears, changeView]);
 
   useEffect(() => {
     if (!highlightedId) return;
@@ -176,6 +182,11 @@ export function Checklist({ setId, readOnly = false, highlightItemId, headerActi
     const previousSerial = item.serial_owned;
     const ok = await updateStatus([item.id], next, serial);
     if (!ok) return false;
+    if (previous === next) {
+      // Only the serial changed (editing an owned card's serial), so there is no status to undo.
+      toast.success("Serial saved");
+      return true;
+    }
     if (!stillShown(item, next)) markLeaving([item.id]);
     toast(`Marked ${STATUS_LABELS[next]}`, {
       action: {
@@ -368,7 +379,17 @@ export function Checklist({ setId, readOnly = false, highlightItemId, headerActi
   } else if (visible.length === 0) {
     body = <p className="py-8 text-center text-sm text-muted-foreground">Nothing left to find in this view.</p>;
   } else if (rainbow) {
-    body = <ParallelList items={visible} dragEnabled={canEdit} onReorder={handleReorder} renderRow={renderRow} />;
+    body = (
+      <ParallelList
+        items={visible}
+        dragEnabled={canEdit}
+        readOnly={readOnly}
+        allSelected={allVisibleSelected}
+        onSelectAll={(checked) => setSelectedIds(checked ? new Set(visibleRows.map((i) => i.id)) : new Set())}
+        onReorder={handleReorder}
+        renderRow={renderRow}
+      />
+    );
   } else if (multiYear) {
     body = (
       <Table>
@@ -416,9 +437,9 @@ export function Checklist({ setId, readOnly = false, highlightItemId, headerActi
       {items.length > 0 && (
         <ChecklistToolbar
           search={search}
-          onSearchChange={setSearch}
+          onSearchChange={(v) => changeView(v, statusFilter)}
           statusFilter={statusFilter}
-          onStatusFilterChange={setStatusFilter}
+          onStatusFilterChange={(v) => changeView(search, v)}
           stats={stats}
           selectedCount={selectedIds.size}
           onClearSelection={() => setSelectedIds(new Set())}

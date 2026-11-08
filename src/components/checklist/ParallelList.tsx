@@ -3,12 +3,16 @@ import { GripVertical } from "lucide-react";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Table, TableBody } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ChecklistItem } from "@/lib/checklist";
 
 interface ParallelListProps {
   items: ChecklistItem[];
   dragEnabled: boolean;
+  readOnly: boolean;
+  allSelected: boolean;
+  onSelectAll(checked: boolean): void;
   onReorder(activeId: string, overId: string): void;
   renderRow(item: ChecklistItem, dragHandle?: ReactNode): ReactNode;
 }
@@ -40,13 +44,44 @@ function SortableRow({ item, renderRow }: Pick<ParallelListProps, "renderRow"> &
   );
 }
 
-export function ParallelList({ items, dragEnabled, onReorder, renderRow }: ParallelListProps) {
+export function ParallelList({
+  items,
+  dragEnabled,
+  readOnly,
+  allSelected,
+  onSelectAll,
+  onReorder,
+  renderRow,
+}: ParallelListProps) {
   // Pointer only: keyboard sorting would hijack Space/Enter on the row's status buttons.
   const sensors = useSensors(useSensor(PointerSensor));
+
+  const header = (
+    <TableHeader>
+      <TableRow className="bg-muted/30">
+        <TableHead className="h-8 w-8 px-2">
+          {!readOnly && (
+            <Checkbox
+              aria-label="Select all shown"
+              checked={allSelected}
+              onCheckedChange={(checked) => onSelectAll(!!checked)}
+              className="h-4 w-4"
+            />
+          )}
+        </TableHead>
+        <TableHead className="h-8 w-6 px-2" />
+        <TableHead className="h-8 px-2 text-xs">Parallel</TableHead>
+        <TableHead className="h-8 w-28 px-2 text-xs">Serial</TableHead>
+        <TableHead className="h-8 w-48 px-2 text-xs">Status</TableHead>
+        <TableHead className="h-8 w-20 px-2" />
+      </TableRow>
+    </TableHeader>
+  );
 
   if (!dragEnabled) {
     return (
       <Table>
+        {header}
         <TableBody>{items.map((item) => renderRow(item))}</TableBody>
       </Table>
     );
@@ -61,6 +96,7 @@ export function ParallelList({ items, dragEnabled, onReorder, renderRow }: Paral
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <Table>
+          {header}
           {items.map((item) => (
             <SortableRow key={item.id} item={item} renderRow={renderRow} />
           ))}

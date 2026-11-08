@@ -149,9 +149,12 @@ export function ChecklistToolbar({
               <DropdownMenuItem className="text-xs" disabled={stats.total === 0} onSelect={onExport}>
                 Export CSV
               </DropdownMenuItem>
-              <DropdownMenuItem className="text-xs" onSelect={onBulkPaste}>
-                Bulk status by card numbers
-              </DropdownMenuItem>
+              {/* Every parallel in a rainbow shares one card number, so pasted numbers can't target them. */}
+              {!isRainbow && (
+                <DropdownMenuItem className="text-xs" onSelect={onBulkPaste}>
+                  Bulk status by card numbers
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="text-xs">Mark all shown as</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>

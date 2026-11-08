@@ -166,13 +166,11 @@ export function ChecklistRow({
         leaving && "opacity-0 transition-opacity duration-500",
       )}
     >
-      {variant === "parallel" && <TableCell className="w-6 py-1 px-2">{dragHandle}</TableCell>}
-
-      {variant === "card" && !readOnly && (
+      {!readOnly && (
         <TableCell className="w-8 py-1 px-2">
           <Checkbox
             checked={selected}
-            aria-label={`Select ${item.player_name}`}
+            aria-label={`Select ${variant === "parallel" ? item.parallel || "Base" : item.player_name}`}
             onPointerDown={(e) => {
               shiftRef.current = e.shiftKey;
             }}
@@ -184,7 +182,8 @@ export function ChecklistRow({
           />
         </TableCell>
       )}
-      {variant === "card" && readOnly && <TableCell className="w-8 py-1 px-2" />}
+      {readOnly && <TableCell className="w-8 py-1 px-2" />}
+      {variant === "parallel" && <TableCell className="w-6 py-1 px-2">{dragHandle}</TableCell>}
 
       {showYear && (
         <TableCell className="py-1 px-2">

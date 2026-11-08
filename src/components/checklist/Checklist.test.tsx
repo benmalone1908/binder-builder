@@ -196,6 +196,58 @@ describe("Checklist", () => {
     expect(screen.queryByRole("button", { name: "Import cards" })).not.toBeInTheDocument();
   });
 
+  it("lets a rainbow row's checkbox enable Selected, without bulk paste in Actions", async () => {
+    auth.isAdmin = true;
+    const user = userEvent.setup();
+    setup(makeLibrarySet({ set_type: "rainbow" }), [
+      makeItem({ id: "r1", card_number: "7", parallel: "Gold", display_order: 0 }),
+      makeItem({ id: "r2", card_number: "7", parallel: "Blue", display_order: 1 }),
+    ]);
+    render(<Checklist setId="s1" />);
+
+    await user.click(screen.getByRole("button", { name: /^Actions/ }));
+    expect(screen.queryByRole("menuitem", { name: /Bulk status/ })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("checkbox", { name: "Select Gold" }));
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Selected/ }));
+    expect(screen.getByRole("menuitem", { name: "Mark Have" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Delete selected" })).toBeInTheDocument();
+  });
+
+  it("clears the selection when the status filter changes", async () => {
+    const user = userEvent.setup();
+    setup(makeLibrarySet(), [trout, ohtani]);
+    render(<Checklist setId="s1" />);
+    await user.click(screen.getByRole("checkbox", { name: "Select Mike Trout" }));
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    const filter = screen.getByRole("group", { name: "Filter by status" });
+    await user.click(within(filter).getByRole("button", { name: /All/ }));
+    expect(screen.queryByText("1 selected")).not.toBeInTheDocument();
+  });
+
+  it("says Serial saved, with no Undo, when only an owned card's serial changes", async () => {
+    const user = userEvent.setup();
+    const owned = makeItem({
+      id: "5",
+      player_name: "Mike Trout",
+      status: "owned",
+      parallel_print_run: "50",
+      serial_owned: "7",
+    });
+    setup(makeLibrarySet(), [owned]);
+    render(<Checklist setId="s1" />);
+    await user.type(screen.getByRole("textbox", { name: "Search cards" }), "Trout");
+    await user.click(screen.getByText("/ 50 · #7"));
+    await user.type(screen.getByLabelText("Which serial number did you get?"), "9");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(fake.updateStatus).toHaveBeenCalledWith(["5"], "owned", "9");
+    expect(toastFn.success).toHaveBeenCalledWith("Serial saved");
+    expect(toastFn).not.toHaveBeenCalled();
+  });
+
   it("switches the filter to All when the highlighted item is owned", () => {
     setup(makeLibrarySet(), [trout, ohtani]);
     render(<Checklist setId="s1" highlightItemId="2" />);

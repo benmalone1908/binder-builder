@@ -79,6 +79,19 @@ describe("ChecklistRow", () => {
     expect(screen.getByText("handle")).toBeInTheDocument();
   });
 
+  it("gives the parallel variant a checkbox before the drag handle, with shift passed through", async () => {
+    const onSelectChange = vi.fn();
+    const { container } = renderRow({ variant: "parallel", dragHandle: <span>handle</span>, onSelectChange });
+    const checkbox = screen.getByRole("checkbox", { name: "Select Gold" });
+    const cells = container.querySelectorAll("td");
+    expect(cells[0]).toContainElement(checkbox);
+    expect(cells[1]).toHaveTextContent("handle");
+    const user = userEvent.setup();
+    await user.keyboard("{Shift>}");
+    await user.click(checkbox);
+    expect(onSelectChange).toHaveBeenCalledWith("i1", true, true);
+  });
+
   it("renders print run and serial, and routes serial clicks", async () => {
     const onSerialClick = vi.fn();
     renderRow({ item: { ...item, serial_owned: "7" }, onSerialClick });
