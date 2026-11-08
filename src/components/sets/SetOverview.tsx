@@ -12,7 +12,7 @@ import type { MySet, SetStats } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DashboardStrip } from "./DashboardStrip";
-import { MySetsLoadError } from "./MySetsLoadError";
+import { LoadErrorPanel } from "./LoadErrorPanel";
 import { SetCard } from "./SetCard";
 
 interface SetOverviewProps {
@@ -72,7 +72,7 @@ export function SetOverview({ onOpenSet, onOpenCard, groupBy = "year" }: SetOver
       : groupSetsByYear(visible);
   }, [sets, statsMap, effectiveSport, completion, groupBy, collections, joins]);
 
-  if (error) return <MySetsLoadError message={error} onRetry={() => void reload()} />;
+  if (error) return <LoadErrorPanel message={error} onRetry={() => void reload()} />;
   if (loading && sets.length === 0) return <p className="text-muted-foreground">Loading…</p>;
   if (sets.length === 0) {
     return (

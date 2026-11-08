@@ -41,6 +41,15 @@ describe("useLibrarySets", () => {
     });
   });
 
+  it("reports a failed set query as an error rather than an empty catalog", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mock.resolveFor("library_sets", { data: null, error: { message: "down" } });
+    const { result } = renderHook(() => useLibrarySets());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBe("Couldn't load the library.");
+    spy.mockRestore();
+  });
+
   it("excludes rainbow and multi-year sets and counts cards per set", async () => {
     const { result } = renderHook(() => useLibrarySets());
     await waitFor(() => expect(result.current.loading).toBe(false));

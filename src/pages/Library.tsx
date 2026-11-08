@@ -12,6 +12,7 @@ import { SetWizard } from "@/components/admin/SetWizard";
 import { LibraryListPane } from "@/components/library/LibraryListPane";
 import { LibraryBrowse } from "@/components/library/LibraryBrowse";
 import { LibrarySetDetail } from "@/components/library/LibrarySetDetail";
+import { LoadErrorPanel } from "@/components/sets/LoadErrorPanel";
 
 // Separate from My Sets so collapsing one list doesn't collapse the other.
 const COLLAPSED_KEY = "bindered.libraryPaneCollapsed";
@@ -38,7 +39,7 @@ export default function Library() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
   const { sets: mySets } = useMySets();
-  const { sets, cardCounts, countsFailed, loading, reload } = useLibrarySets();
+  const { sets, cardCounts, countsFailed, loading, error, reload } = useLibrarySets();
   const { add, addingId } = useAddToMySets();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_LIBRARY_FILTERS);
@@ -59,6 +60,8 @@ export default function Library() {
   let body;
   if (selectedId) {
     body = <LibrarySetDetail key={selectedId} setId={selectedId} onLibraryChanged={() => void reload()} />;
+  } else if (error) {
+    body = <LoadErrorPanel message={error} onRetry={() => void reload()} />;
   } else if (loading && sets.length === 0) {
     body = <p className="text-muted-foreground">Loading library...</p>;
   } else {

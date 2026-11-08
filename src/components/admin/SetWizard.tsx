@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useMySets } from "@/contexts/MySetsContext";
 import { addSetToMySets } from "@/data/user-sets";
 import { createLibrarySet, setFormDefaults, updateLibrarySet } from "@/data/library-sets";
 import { setFormSchema, type SetFormValues } from "@/lib/schemas";
@@ -51,6 +52,7 @@ function StepIndicator({ step }: { step: 1 | 2 }) {
 
 export function SetWizard({ open, onOpenChange, set, onDone }: SetWizardProps) {
   const { user } = useAuth();
+  const { reload: reloadMySets } = useMySets();
   const isEditing = !!set;
   const [created, setCreated] = useState<CreatedSet | null>(null);
   const [importedCount, setImportedCount] = useState(0);
@@ -68,6 +70,8 @@ export function SetWizard({ open, onOpenChange, set, onDone }: SetWizardProps) {
   }, [form, set, open]);
 
   function finish(setId: string) {
+    // A new set was added to the admin's My Sets, and an edit may rename one already there.
+    void reloadMySets();
     onOpenChange(false);
     onDone(setId);
   }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
+import { useMySets } from "@/contexts/MySetsContext";
 import { useLibrarySets } from "@/hooks/useLibrarySets";
 import { SET_TYPE_LABELS } from "@/lib/set-types";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ type DialogState =
 
 export function SetLibraryTab() {
   const { sets, cardCounts, countsFailed, loading, reload } = useLibrarySets({ includeAll: true });
+  const { reload: reloadMySets } = useMySets();
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
 
@@ -128,7 +130,11 @@ export function SetLibraryTab() {
         open={dialog?.kind === "delete"}
         onOpenChange={(o) => !o && closeDialog()}
         set={dialog?.kind === "delete" ? dialog.set : null}
-        onDeleted={() => void reload()}
+        onDeleted={() => {
+          void reload();
+          // The deleted set may have been in the admin's own My Sets.
+          void reloadMySets();
+        }}
       />
     </div>
   );

@@ -7,7 +7,7 @@ import { SetListPane } from "@/components/sets/SetListPane";
 import { Checklist } from "@/components/checklist/Checklist";
 import { SetNotInCollection } from "@/components/sets/SetNotInCollection";
 import { SetOverview } from "@/components/sets/SetOverview";
-import { MySetsLoadError } from "@/components/sets/MySetsLoadError";
+import { LoadErrorPanel } from "@/components/sets/LoadErrorPanel";
 
 const COLLAPSED_KEY = "bindered.setPaneCollapsed";
 
@@ -57,7 +57,7 @@ export default function MySets() {
     right = <Checklist key={selectedId} setId={selectedId} highlightItemId={searchParams.get("card")} />;
   } else if (error) {
     // A failed load proves nothing about membership, so don't offer to add the set.
-    right = <MySetsLoadError message={error} onRetry={() => void reload()} />;
+    right = <LoadErrorPanel message={error} onRetry={() => void reload()} />;
   } else if (loading) {
     // Until My Sets has loaded, an absent id doesn't mean the set isn't the user's.
     right = <p className="text-muted-foreground">Loading...</p>;

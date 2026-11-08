@@ -11,6 +11,8 @@ export interface UseLibrarySetsResult {
   // True when card counts could not be loaded; callers show "—" rather than a misleading 0.
   countsFailed: boolean;
   loading: boolean;
+  // Set when the set list itself failed to load, so callers don't show an empty catalog.
+  error: string | null;
   reload(): Promise<void>;
 }
 
@@ -27,6 +29,7 @@ export function useLibrarySets({ includeAll = false }: UseLibrarySetsOptions = {
   const [cardCounts, setCardCounts] = useState<Map<string, number>>(new Map());
   const [countsFailed, setCountsFailed] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   // A slow earlier load must not overwrite a newer one (e.g. after an admin creates a set).
   const loadToken = useRef(0);
 
@@ -38,8 +41,15 @@ export function useLibrarySets({ includeAll = false }: UseLibrarySetsOptions = {
         .from("library_sets")
         .select("*")
         .order("year", { ascending: false });
-      if (error) console.error("Library sets query error:", error);
-      const listed = includeAll ? (data ?? []) : (data ?? []).filter((s) => !isStandaloneType(s.set_type));
+      if (error || !data) {
+        console.error("Library sets query error:", error);
+        if (token === loadToken.current) {
+          setError("Couldn't load the library.");
+          setLoading(false);
+        }
+        return;
+      }
+      const listed = includeAll ? data : data.filter((s) => !isStandaloneType(s.set_type));
       const listedIds = new Set(listed.map((s) => s.id));
 
       let counts = new Map<string, number>();
@@ -72,8 +82,10 @@ export function useLibrarySets({ includeAll = false }: UseLibrarySetsOptions = {
       setSets(listed);
       setCardCounts(counts);
       setCountsFailed(failed);
+      setError(null);
     } catch (err) {
       console.error("Library load error:", err);
+      if (token === loadToken.current) setError("Couldn't load the library.");
     }
     if (token === loadToken.current) setLoading(false);
   }, [includeAll]);
@@ -82,5 +94,5 @@ export function useLibrarySets({ includeAll = false }: UseLibrarySetsOptions = {
     void reload();
   }, [reload]);
 
-  return { sets, cardCounts, countsFailed, loading, reload };
+  return { sets, cardCounts, countsFailed, loading, error, reload };
 }

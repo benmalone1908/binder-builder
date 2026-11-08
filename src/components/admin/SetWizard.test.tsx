@@ -13,6 +13,9 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "admin1" }, isAdmin: true }),
 }));
 
+const reloadMySets = vi.hoisted(() => vi.fn());
+vi.mock("@/contexts/MySetsContext", () => ({ useMySets: () => ({ reload: reloadMySets }) }));
+
 const addSet = vi.hoisted(() => vi.fn());
 vi.mock("@/data/user-sets", () => ({ addSetToMySets: addSet }));
 
@@ -67,6 +70,7 @@ describe("SetWizard", () => {
   beforeEach(() => {
     mock.calls.length = 0;
     addSet.mockReset();
+    reloadMySets.mockReset();
     addSet.mockResolvedValue({ error: null, alreadyAdded: false });
     toastFn.success.mockReset();
     toastFn.error.mockReset();
@@ -90,8 +94,10 @@ describe("SetWizard", () => {
     expect(insert?.args[0]).toMatchObject({ name: "2025 Topps Chrome", brand: "Topps", product_line: "Chrome" });
     expect(addSet).toHaveBeenCalledWith("admin1", "new1");
 
+    expect(reloadMySets).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Skip for now" }));
     expect(onDone).toHaveBeenCalledWith("new1");
+    expect(reloadMySets).toHaveBeenCalledTimes(1);
   });
 
   it("stays on step 1 and toasts when the insert fails", async () => {
@@ -121,6 +127,7 @@ describe("SetWizard", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalledWith("s1"));
+    expect(reloadMySets).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(mock.calls.some((c) => c.table === "library_sets" && c.op === "update")).toBe(true);
     expect(addSet).not.toHaveBeenCalled();
