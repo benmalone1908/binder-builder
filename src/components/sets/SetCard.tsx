@@ -1,17 +1,8 @@
-import { MoreVertical, Pencil, Trash2, Layers, Package, Tag, ImageOff, ImagePlus } from "lucide-react";
-import type { Tables } from "@/integrations/supabase/types";
+import { Layers, Package, Tag, ImageOff } from "lucide-react";
 import { SPORT_LABELS } from "@/lib/sports";
 import type { Sport } from "@/lib/sports";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { SET_TYPE_LABELS } from "@/lib/set-types";
-
-type SetRow = Tables<"library_sets">;
+import { SET_TYPE_LABELS, isMultiYear } from "@/lib/set-types";
+import type { MySet, SetStats } from "@/lib/types";
 
 const SET_TYPE_COLORS: Record<string, { bg: string; text: string; border: string; accent: string }> = {
   base: { bg: "bg-slate-50", text: "text-slate-800", border: "border-slate-300", accent: "bg-slate-100" },
@@ -20,38 +11,39 @@ const SET_TYPE_COLORS: Record<string, { bg: string; text: string; border: string
   multi_year_insert: { bg: "bg-slate-50", text: "text-slate-800", border: "border-slate-400", accent: "bg-slate-100" },
 };
 
-interface SetStats {
-  total: number;
-  owned: number;
-  pending: number;
-}
-
 interface SetCardProps {
-  set: SetRow;
+  set: MySet;
   stats: SetStats;
-  onEdit: (set: SetRow) => void;
-  onDelete: (set: SetRow) => void;
-  onEditImage: (set: SetRow) => void;
-  onClick?: () => void;
-  showSportBadge?: boolean;
+  showSport: boolean;
+  onOpen(id: string): void;
 }
 
-export function SetCard({ set, stats, onEdit, onDelete, onEditImage, onClick, showSportBadge }: SetCardProps) {
-  const completionPct = stats.total > 0 ? Math.round((stats.owned / stats.total) * 100) : 0;
+export function SetCard({ set, stats, showSport, onOpen }: SetCardProps) {
+  const completionPct = stats.percentage;
   const typeStyle = SET_TYPE_COLORS[set.set_type] || SET_TYPE_COLORS.base;
 
   return (
+    // Not a <button>: the card holds block content (heading, progress), which buttons can't contain.
     <div
+      role="button"
+      tabIndex={0}
       className={`
-        relative cursor-pointer group
+        relative cursor-pointer group w-full text-left
         rounded-lg overflow-hidden
         border-2 ${typeStyle.border}
         ${typeStyle.bg}
         shadow-sm hover:shadow-lg
         transition-all duration-300 ease-out
         hover:-translate-y-1
+        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
       `}
-      onClick={onClick}
+      onClick={() => onOpen(set.id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(set.id);
+        }
+      }}
     >
       {/* Card layout with optional cover image */}
       <div className="flex">
@@ -73,7 +65,7 @@ export function SetCard({ set, stats, onEdit, onDelete, onEditImage, onClick, sh
             </div>
           )}
           {/* Year badge overlay */}
-          {set.set_type !== "multi_year_insert" && (
+          {!isMultiYear(set.set_type) && (
             <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
               <span className={`
                 inline-flex items-center justify-center
@@ -93,47 +85,13 @@ export function SetCard({ set, stats, onEdit, onDelete, onEditImage, onClick, sh
         {/* Main content */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Header */}
-          <div className="px-3 pt-2.5 pb-1.5 flex items-start justify-between gap-2">
+          <div className="px-3 pt-2.5 pb-1.5">
             <span className={`
               text-[10px] font-semibold uppercase tracking-widest
               ${typeStyle.text} opacity-60
             `}>
               {SET_TYPE_LABELS[set.set_type] || set.set_type}
             </span>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={`
-                    h-6 w-6 shrink-0 rounded-full -mt-1 -mr-1
-                    opacity-0 group-hover:opacity-100
-                    transition-opacity duration-200
-                    hover:bg-white/60
-                  `}
-                >
-                  <MoreVertical className="h-3.5 w-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                <DropdownMenuItem onClick={() => onEditImage(set)}>
-                  <ImagePlus className="h-4 w-4 mr-2" />
-                  {set.cover_image_url ? "Change Image" : "Add Image"}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onEdit(set)}>
-                  <Pencil className="h-4 w-4 mr-2" />
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => onDelete(set)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
 
           {/* Set name */}
@@ -149,7 +107,7 @@ export function SetCard({ set, stats, onEdit, onDelete, onEditImage, onClick, sh
 
           {/* Metadata pills */}
           <div className="px-3 pb-2 flex flex-wrap items-center gap-1">
-            {showSportBadge && set.sport && (
+            {showSport && set.sport && (
               <span className={`
                 inline-flex items-center gap-0.5 px-1.5 py-0.5
                 text-[10px] font-medium rounded-full

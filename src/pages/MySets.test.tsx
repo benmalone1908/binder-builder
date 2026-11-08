@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { makeSet, makeStats } from "@/test/fixtures";
@@ -53,6 +53,8 @@ describe("MySets", () => {
       sets,
       setsById: new Map(sets.map((s) => [s.id, s])),
       statsMap: new Map(sets.map((s) => [s.id, makeStats(4, 1)])),
+      items: [],
+      statusMap: new Map(),
       collections: [],
       joins: [],
       loading: false,
@@ -60,15 +62,39 @@ describe("MySets", () => {
     };
   });
 
-  it("shows the placeholder when nothing is selected", () => {
+  it("shows the collection overview when nothing is selected", () => {
     renderAt("/");
-    expect(screen.getByText("Select a set")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Totals" })).toBeInTheDocument();
+  });
+
+  it("opening a card from the overview deep-links to it", async () => {
+    mySets.value = {
+      ...mySets.value,
+      items: [
+        {
+          id: "i1",
+          library_set_id: "s1",
+          card_number: "1",
+          player_name: "Aaron Judge",
+          team: null,
+          parallel: null,
+          parallel_print_run: null,
+          year: null,
+        },
+      ],
+      statusMap: new Map([["i1", { status: "owned", serial_owned: null, updated_at: "2026-11-01T00:00:00Z" }]]),
+    };
+    renderAt("/");
+    await userEvent.click(screen.getByText(/#1 Aaron Judge/));
+    expect(screen.getByTestId("location")).toHaveTextContent("/sets/s1");
+    expect(screen.getByText("detail:s1")).toBeInTheDocument();
   });
 
   it("selecting a row updates the URL and right pane, keeping the left filter", async () => {
     renderAt("/");
     await userEvent.type(screen.getByPlaceholderText("Filter sets"), "bow");
-    await userEvent.click(screen.getByText("Bowman"));
+    // The overview's set grid also shows "Bowman"; click the left-pane row.
+    await userEvent.click(within(screen.getByRole("complementary")).getByText("Bowman"));
     expect(screen.getByTestId("location")).toHaveTextContent("/sets/s2");
     expect(screen.getByText("detail:s2")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Filter sets")).toHaveValue("bow");
@@ -85,7 +111,7 @@ describe("MySets", () => {
   it("deep link to a set missing from the library returns to /", async () => {
     mock.resolveFor("library_sets", { data: null });
     renderAt("/sets/gone");
-    expect(await screen.findByText("Select a set")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Totals" })).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
   });
 

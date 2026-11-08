@@ -6,6 +6,7 @@ import { TwoPane } from "@/components/layout/TwoPane";
 import { SetListPane } from "@/components/sets/SetListPane";
 import { Checklist } from "@/components/checklist/Checklist";
 import { SetNotInCollection } from "@/components/sets/SetNotInCollection";
+import { SetOverview } from "@/components/sets/SetOverview";
 
 const COLLAPSED_KEY = "bindered.setPaneCollapsed";
 
@@ -44,7 +45,13 @@ export default function MySets() {
 
   let right;
   if (!selectedId) {
-    right = <p className="text-muted-foreground">Select a set</p>;
+    right = (
+      <SetOverview
+        groupBy={groupBy}
+        onOpenSet={(setId) => navigate(`/sets/${setId}`)}
+        onOpenCard={(setId, itemId) => navigate(`/sets/${setId}?card=${encodeURIComponent(itemId)}`)}
+      />
+    );
   } else if (setsById.has(selectedId)) {
     right = <Checklist key={selectedId} setId={selectedId} highlightItemId={searchParams.get("card")} />;
   } else if (loading) {
