@@ -50,13 +50,20 @@ export interface ChecklistProps {
   readOnly?: boolean;
   highlightItemId?: string | null;
   headerActions?: ReactNode;
+  showNotes?: boolean;
 }
 
 const LEAVE_MS = 500;
 const HIGHLIGHT_MS = 3000;
 const CARD_COLUMNS = 6;
 
-export function Checklist({ setId, readOnly = false, highlightItemId, headerActions }: ChecklistProps) {
+export function Checklist({
+  setId,
+  readOnly = false,
+  highlightItemId,
+  headerActions,
+  showNotes = true,
+}: ChecklistProps) {
   const { user, isAdmin } = useAuth();
   const { reload: reloadMySets } = useMySets();
   const { set, userSet, items, loading, notFound, reload, updateStatus, patchItems } = useChecklist(setId);
@@ -428,10 +435,12 @@ export function Checklist({ setId, readOnly = false, highlightItemId, headerActi
         set={set}
         items={items}
         stats={stats}
-        isAdmin={canEdit}
+        // Read-only hides card editing, but admins still curate the set itself (e.g. from the Library).
+        isAdmin={isAdmin}
         onNotes={() => setNotesOpen(true)}
         onEditSet={() => setEditSetOpen(true)}
         headerActions={headerActions}
+        showNotes={showNotes}
       />
 
       {items.length > 0 && (
@@ -492,14 +501,17 @@ export function Checklist({ setId, readOnly = false, highlightItemId, headerActi
         </>
       )}
 
+      {isAdmin && (
+        <SetFormDialog
+          open={editSetOpen}
+          onOpenChange={setEditSetOpen}
+          set={set}
+          onSuccess={() => void afterLibraryChange()}
+        />
+      )}
+
       {canEdit && (
         <>
-          <SetFormDialog
-            open={editSetOpen}
-            onOpenChange={setEditSetOpen}
-            set={set}
-            onSuccess={() => void afterLibraryChange()}
-          />
           <ImportChecklistDialog
             open={importOpen}
             onOpenChange={setImportOpen}

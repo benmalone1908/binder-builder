@@ -2,7 +2,9 @@ import { Layers, Package, Tag, ImageOff } from "lucide-react";
 import { SPORT_LABELS } from "@/lib/sports";
 import type { Sport } from "@/lib/sports";
 import { SET_TYPE_LABELS, isMultiYear } from "@/lib/set-types";
-import type { MySet, SetStats } from "@/lib/types";
+import type { ReactNode } from "react";
+import type { Tables } from "@/integrations/supabase/types";
+import type { SetStats } from "@/lib/types";
 
 const SET_TYPE_COLORS: Record<string, { bg: string; text: string; border: string; accent: string }> = {
   base: { bg: "bg-slate-50", text: "text-slate-800", border: "border-slate-300", accent: "bg-slate-100" },
@@ -12,13 +14,14 @@ const SET_TYPE_COLORS: Record<string, { bg: string; text: string; border: string
 };
 
 interface SetCardProps {
-  set: MySet;
+  set: Tables<"library_sets">;
   stats: SetStats;
   showSport: boolean;
   onOpen(id: string): void;
+  footer?: ReactNode;
 }
 
-export function SetCard({ set, stats, showSport, onOpen }: SetCardProps) {
+export function SetCard({ set, stats, showSport, onOpen, footer }: SetCardProps) {
   const completionPct = stats.percentage;
   const typeStyle = SET_TYPE_COLORS[set.set_type] || SET_TYPE_COLORS.base;
 
@@ -192,6 +195,17 @@ export function SetCard({ set, stats, showSport, onOpen }: SetCardProps) {
               </p>
             )}
           </div>
+
+          {footer && (
+            // The card itself opens the set; a control in here must not also open it.
+            <div
+              className="flex items-center justify-end px-3 py-2 border-t border-white/60"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {footer}
+            </div>
+          )}
         </div>
       </div>
     </div>

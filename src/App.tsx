@@ -7,7 +7,7 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
 import MySets from "./pages/MySets";
 import { FindCard } from "@/components/search/FindCard";
-import BrowseLibrary from "./pages/BrowseLibrary";
+import Library from "./pages/Library";
 import Admin from "./pages/Admin";
 import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
@@ -53,8 +53,18 @@ const App = () => (
             path="/library"
             element={
               <ProtectedRoute>
-                <AppShell headerSlot={<FindCard />}>
-                  <BrowseLibrary />
+                <AppShell fullBleed headerSlot={<FindCard />}>
+                  <Library />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/library/:id"
+            element={
+              <ProtectedRoute>
+                <AppShell fullBleed headerSlot={<FindCard />}>
+                  <Library />
                 </AppShell>
               </ProtectedRoute>
             }

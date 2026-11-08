@@ -1,11 +1,14 @@
+import type { Tables } from "@/integrations/supabase/types";
 import type { MySet, SetStats } from "@/lib/types";
 import { isStandaloneType } from "@/lib/set-types";
 import type { Sport } from "@/lib/sports";
 
-export interface SetGroup {
+type LibrarySet = Tables<"library_sets">;
+
+export interface SetGroup<T extends LibrarySet = MySet> {
   key: string;
   label: string;
-  sets: MySet[];
+  sets: T[];
 }
 
 export type GroupBy = "year" | "collection";
@@ -14,11 +17,12 @@ export type CompletionFilter = "all" | "open" | "completed";
 type CollectionRef = { id: string; name: string };
 type CollectionJoin = { library_set_id: string; user_collection_id: string };
 
-const byName = (a: MySet, b: MySet) => a.name.localeCompare(b.name);
+const byName = (a: LibrarySet, b: LibrarySet) => a.name.localeCompare(b.name);
 
-export function groupSetsByYear(sets: MySet[]): SetGroup[] {
-  const byYear = new Map<number, MySet[]>();
-  const standalone: MySet[] = [];
+// Generic so the library (plain library sets) and My Sets (with user fields) share one grouping.
+export function groupSetsByYear<T extends LibrarySet>(sets: T[]): SetGroup<T>[] {
+  const byYear = new Map<number, T[]>();
+  const standalone: T[] = [];
   for (const set of sets) {
     if (isStandaloneType(set.set_type)) {
       standalone.push(set);
@@ -29,7 +33,7 @@ export function groupSetsByYear(sets: MySet[]): SetGroup[] {
     else byYear.set(set.year, [set]);
   }
 
-  const groups: SetGroup[] = [...byYear.keys()]
+  const groups: SetGroup<T>[] = [...byYear.keys()]
     .sort((a, b) => b - a)
     .map((year) => ({ key: String(year), label: String(year), sets: byYear.get(year)!.sort(byName) }));
   if (standalone.length > 0) {

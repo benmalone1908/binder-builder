@@ -16,6 +16,7 @@ interface ChecklistHeaderProps {
   onNotes(): void;
   onEditSet(): void;
   headerActions?: ReactNode;
+  showNotes?: boolean;
 }
 
 function yearLabel(set: Tables<"library_sets">, items: ChecklistItem[]): string {
@@ -35,6 +36,7 @@ export function ChecklistHeader({
   onNotes,
   onEditSet,
   headerActions,
+  showNotes = true,
 }: ChecklistHeaderProps) {
   const [zoomOpen, setZoomOpen] = useState(false);
   // A rainbow set is one card in many parallels, so the card itself is part of the title.
@@ -88,10 +90,12 @@ export function ChecklistHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onNotes}>
-          <FileText className="mr-1.5 h-3.5 w-3.5" />
-          Notes
-        </Button>
+        {showNotes && (
+          <Button variant="outline" size="sm" onClick={onNotes}>
+            <FileText className="mr-1.5 h-3.5 w-3.5" />
+            Notes
+          </Button>
+        )}
         {isAdmin && (
           <Button variant="outline" size="sm" onClick={onEditSet}>
             <Pencil className="mr-1.5 h-3.5 w-3.5" />
