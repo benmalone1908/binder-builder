@@ -1,13 +1,11 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { addSetToMySets } from "@/data/user-sets";
+import { createLibrarySet, setFormDefaults, updateLibrarySet } from "@/data/library-sets";
 import { toast } from "sonner";
 import { setFormSchema, type SetFormValues } from "@/lib/schemas";
-import { SPORT_LABELS } from "@/lib/sports";
-import type { Sport } from "@/lib/sports";
 import type { Tables } from "@/integrations/supabase/types";
 import {
   Dialog,
@@ -15,27 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ComboboxWithCreate } from "@/components/shared/ComboboxWithCreate";
-import { CoverImageInput } from "@/components/shared/CoverImageInput";
-import { SET_TYPE_LABELS } from "@/lib/set-types";
+import { SetDetailsFields } from "./SetDetailsFields";
 
 type SetRow = Tables<"library_sets">;
 
@@ -52,57 +32,18 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
 
   const form = useForm<SetFormValues>({
     resolver: zodResolver(setFormSchema),
-    defaultValues: {
-      sport: "baseball",
-      name: "",
-      year: new Date().getFullYear(),
-      brand: "",
-      product_line: "",
-      set_type: "base",
-      insert_set_name: "",
-      cover_image_url: "",
-      notes: "",
-    },
+    defaultValues: setFormDefaults(),
   });
 
   useEffect(() => {
-    if (set) {
-      form.reset({
-        sport: (set.sport as Sport) || "baseball",
-        name: set.name,
-        year: set.year,
-        brand: set.brand,
-        product_line: set.product_line,
-        set_type: set.set_type,
-        insert_set_name: set.insert_set_name || "",
-        cover_image_url: set.cover_image_url || "",
-        notes: set.notes || "",
-      });
-    } else {
-      form.reset({
-        sport: "baseball",
-        name: "",
-        year: new Date().getFullYear(),
-        brand: "",
-        product_line: "",
-        set_type: "base",
-        insert_set_name: "",
-        cover_image_url: "",
-        notes: "",
-      });
-    }
-  }, [set, open]);
-
-  const isMultiYear = form.watch("set_type") === "multi_year_insert";
+    form.reset(setFormDefaults(set));
+  }, [form, set, open]);
 
   async function onSubmit(values: SetFormValues) {
     if (!user) return;
 
     if (isEditing) {
-      const { error } = await supabase
-        .from("library_sets")
-        .update(values)
-        .eq("id", set!.id);
+      const { error } = await updateLibrarySet(set!.id, values);
 
       if (error) {
         toast.error("Failed to update set: " + error.message);
@@ -110,17 +51,13 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
       }
       toast.success("Set updated");
     } else {
-      const { data, error } = await supabase
-        .from("library_sets")
-        .insert(values)
-        .select("id")
-        .single();
+      const { id, error } = await createLibrarySet(values);
 
-      if (error || !data) {
+      if (error || !id) {
         toast.error("Failed to create set: " + (error?.message || "Unknown error"));
         return;
       }
-      const { error: addError } = await addSetToMySets(user.id, data.id);
+      const { error: addError } = await addSetToMySets(user.id, id);
       if (addError) {
         toast.error("Set created, but adding it to My Sets failed: " + addError.message);
       } else {
@@ -134,184 +71,13 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{isEditing ? "Edit Set" : "New Set"}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="sport"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Sport</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {Object.entries(SPORT_LABELS).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="2024 Topps Series 1 Base" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className={isMultiYear ? "" : "grid grid-cols-2 gap-4"}>
-              {!isMultiYear && (
-                <FormField
-                  control={form.control}
-                  name="year"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Year</FormLabel>
-                      <FormControl>
-                        <Input type="number" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-
-              <FormField
-                control={form.control}
-                name="set_type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {Object.entries(SET_TYPE_LABELS).map(([value, label]) => (
-                          <SelectItem key={value} value={value}>
-                            {label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <FormField
-              control={form.control}
-              name="brand"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Brand</FormLabel>
-                  <FormControl>
-                    <ComboboxWithCreate
-                      table="brands"
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="Select brand"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="product_line"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Product Line</FormLabel>
-                  <FormControl>
-                    <ComboboxWithCreate
-                      table="product_lines"
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="Select product line"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {(form.watch("set_type") === "insert" || form.watch("set_type") === "multi_year_insert") && (
-              <FormField
-                control={form.control}
-                name="insert_set_name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Insert Set</FormLabel>
-                    <FormControl>
-                      <ComboboxWithCreate
-                        table="insert_sets"
-                        value={field.value || ""}
-                        onChange={field.onChange}
-                        placeholder="Select insert set"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-
-            <FormField
-              control={form.control}
-              name="cover_image_url"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cover Image</FormLabel>
-                  <FormControl>
-                    <CoverImageInput
-                      value={field.value || ""}
-                      onChange={field.onChange}
-                      setId={set?.id}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="notes"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Notes</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Optional notes..." rows={3} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <SetDetailsFields form={form} setId={set?.id} />
 
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

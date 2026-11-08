@@ -8,7 +8,7 @@ import { useAddToMySets } from "@/hooks/useAddToMySets";
 import { DEFAULT_LIBRARY_FILTERS, filterLibrarySets, type LibraryFilters } from "@/lib/library-filters";
 import { Button } from "@/components/ui/button";
 import { TwoPane } from "@/components/layout/TwoPane";
-import { SetFormDialog } from "@/components/sets/SetFormDialog";
+import { SetWizard } from "@/components/admin/SetWizard";
 import { LibraryListPane } from "@/components/library/LibraryListPane";
 import { LibraryBrowse } from "@/components/library/LibraryBrowse";
 import { LibrarySetDetail } from "@/components/library/LibrarySetDetail";
@@ -107,7 +107,15 @@ export default function Library() {
         }
       />
       {isAdmin && (
-        <SetFormDialog open={formOpen} onOpenChange={setFormOpen} set={null} onSuccess={() => void reload()} />
+        <SetWizard
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          set={null}
+          onDone={(setId) => {
+            void reload();
+            openSet(setId);
+          }}
+        />
       )}
     </>
   );

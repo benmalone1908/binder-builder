@@ -16,8 +16,13 @@ export interface UseLibrarySetsResult {
 
 const PAGE_SIZE = 1000;
 
+export interface UseLibrarySetsOptions {
+  // The admin set library manages every row, including the types hidden from browsing.
+  includeAll?: boolean;
+}
+
 // Rainbow and multi-year sets are built per collector, not browsed as catalog products.
-export function useLibrarySets(): UseLibrarySetsResult {
+export function useLibrarySets({ includeAll = false }: UseLibrarySetsOptions = {}): UseLibrarySetsResult {
   const [sets, setSets] = useState<LibrarySet[]>([]);
   const [cardCounts, setCardCounts] = useState<Map<string, number>>(new Map());
   const [countsFailed, setCountsFailed] = useState(false);
@@ -34,7 +39,7 @@ export function useLibrarySets(): UseLibrarySetsResult {
         .select("*")
         .order("year", { ascending: false });
       if (error) console.error("Library sets query error:", error);
-      const listed = (data ?? []).filter((s) => !isStandaloneType(s.set_type));
+      const listed = includeAll ? (data ?? []) : (data ?? []).filter((s) => !isStandaloneType(s.set_type));
       const listedIds = new Set(listed.map((s) => s.id));
 
       let counts = new Map<string, number>();
@@ -71,7 +76,7 @@ export function useLibrarySets(): UseLibrarySetsResult {
       console.error("Library load error:", err);
     }
     if (token === loadToken.current) setLoading(false);
-  }, []);
+  }, [includeAll]);
 
   useEffect(() => {
     void reload();
