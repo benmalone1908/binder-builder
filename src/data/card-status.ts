@@ -28,12 +28,14 @@ export async function setCardStatuses(
   userId: string,
   itemIds: string[],
   status: CardStatus,
+  serialOwned?: string | null,
 ): Promise<WriteResult> {
   if (itemIds.length === 0) return { error: null };
   const rows = itemIds.map((id) => ({
     user_id: userId,
     library_checklist_item_id: id,
     status,
+    ...(serialOwned !== undefined ? { serial_owned: serialOwned } : {}),
   }));
   const { error } = await supabase
     .from("user_card_status")

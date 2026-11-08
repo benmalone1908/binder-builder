@@ -14,6 +14,8 @@ export interface UseChecklistResult {
   items: ChecklistItem[];
   loading: boolean;
   notFound: boolean;
+  // The set loaded but its cards didn't; kept apart from an empty set so nobody is offered an Import.
+  loadError: boolean;
   reload(): Promise<void>;
   updateStatus(itemIds: string[], status: CardStatus, serialOwned?: string | null): Promise<boolean>;
   patchItems(patch: (items: ChecklistItem[]) => ChecklistItem[]): void;
@@ -28,6 +30,7 @@ export function useChecklist(setId: string | null): UseChecklistResult {
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [loading, setLoading] = useState(!!setId);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   // A slow load for a previously selected set must not overwrite the current one.
   const loadToken = useRef(0);
 
@@ -38,6 +41,7 @@ export function useChecklist(setId: string | null): UseChecklistResult {
       setUserSet(null);
       setItems([]);
       setNotFound(false);
+      setLoadError(false);
       setLoading(false);
       return;
     }
@@ -62,10 +66,20 @@ export function useChecklist(setId: string | null): UseChecklistResult {
       setUserSet(null);
       setItems([]);
       setNotFound(true);
+      setLoadError(false);
       setLoading(false);
       return;
     }
-    if (itemsResult.error) console.error("Checklist items query error:", itemsResult.error);
+    if (itemsResult.error) {
+      console.error("Checklist items query error:", itemsResult.error);
+      setSet(setResult.data);
+      setUserSet(userSetResult.data ?? null);
+      setItems([]);
+      setNotFound(false);
+      setLoadError(true);
+      setLoading(false);
+      return;
+    }
 
     const libraryItems = itemsResult.data ?? [];
     let statuses: Array<{ library_checklist_item_id: string; status: CardStatus; serial_owned: string | null }> = [];
@@ -84,6 +98,7 @@ export function useChecklist(setId: string | null): UseChecklistResult {
     setUserSet(userSetResult.data ?? null);
     setItems(mergeUserStatus(libraryItems, statuses));
     setNotFound(false);
+    setLoadError(false);
     setLoading(false);
   }, [setId, userId]);
 
@@ -97,7 +112,7 @@ export function useChecklist(setId: string | null): UseChecklistResult {
       const { error } =
         itemIds.length === 1
           ? await setCardStatus(userId, itemIds[0], status, serialOwned)
-          : await setCardStatuses(userId, itemIds, status);
+          : await setCardStatuses(userId, itemIds, status, serialOwned);
       if (error) {
         toast.error("Failed to update: " + error.message);
         return false;
@@ -120,5 +135,5 @@ export function useChecklist(setId: string | null): UseChecklistResult {
     setItems(patch);
   }, []);
 
-  return { set, userSet, items, loading, notFound, reload, updateStatus, patchItems };
+  return { set, userSet, items, loading, notFound, loadError, reload, updateStatus, patchItems };
 }

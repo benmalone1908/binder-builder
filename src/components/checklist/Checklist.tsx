@@ -69,11 +69,13 @@ export function Checklist({
 }: ChecklistProps) {
   const { user, isAdmin } = useAuth();
   const { reload: reloadMySets } = useMySets();
-  const { set, userSet, items, loading, notFound, reload, updateStatus, patchItems } = useChecklist(setId);
+  const { set, userSet, items, loading, notFound, loadError, reload, updateStatus, patchItems } =
+    useChecklist(setId);
   const canEdit = isAdmin && !readOnly;
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("need");
+  // Library browsing shows the whole checklist; "need" only makes sense for the user's own sets.
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(readOnly ? "all" : "need");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [leavingIds, setLeavingIds] = useState<Set<string>>(new Set());
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -197,7 +199,15 @@ export function Checklist({
       toast.success("Serial saved");
       return true;
     }
-    if (!stillShown(item, next)) markLeaving([item.id]);
+    if (!stillShown(item, next)) {
+      markLeaving([item.id]);
+      setSelectedIds((prev) => {
+        if (!prev.has(item.id)) return prev;
+        const nextIds = new Set(prev);
+        nextIds.delete(item.id);
+        return nextIds;
+      });
+    }
     toast(`Marked ${STATUS_LABELS[next]}`, {
       action: {
         label: "Undo",
@@ -219,17 +229,38 @@ export function Checklist({
       setSerialItem(item);
       return;
     }
-    void changeStatus(item, next);
+    // A card that is no longer owned can't keep the serial of the copy the user had.
+    void changeStatus(item, next, item.status === "owned" && next !== "owned" ? null : undefined);
   }
 
   async function markMany(ids: string[], status: CardStatus) {
     if (ids.length === 0) return;
-    const ok = await updateStatus(ids, status);
-    if (!ok) return;
     const byId = new Map(items.map((i) => [i.id, i]));
+    const snapshot = ids.flatMap((id) => {
+      const item = byId.get(id);
+      return item ? [{ id, status: item.status, serial: item.serial_owned }] : [];
+    });
+    const ok = await updateStatus(ids, status, status === "owned" ? undefined : null);
+    if (!ok) return;
     markLeaving(ids.filter((id) => byId.has(id) && !stillShown(byId.get(id)!, status)));
     setSelectedIds(new Set());
-    toast.success(`Marked ${ids.length} cards ${STATUS_LABELS[status]}`);
+    toast(`Marked ${ids.length} cards ${STATUS_LABELS[status]}`, {
+      action: { label: "Undo", onClick: () => void restoreStatuses(snapshot) },
+    });
+  }
+
+  // One write per distinct (status, serial) pair, so a bulk Undo is a handful of upserts, not one per card.
+  async function restoreStatuses(snapshot: Array<{ id: string; status: CardStatus; serial: string | null }>) {
+    const groups = new Map<string, { status: CardStatus; serial: string | null; ids: string[] }>();
+    for (const entry of snapshot) {
+      const key = JSON.stringify([entry.status, entry.serial]);
+      const group = groups.get(key) ?? { status: entry.status, serial: entry.serial, ids: [] };
+      group.ids.push(entry.id);
+      groups.set(key, group);
+    }
+    for (const group of groups.values()) {
+      if (!(await updateStatus(group.ids, group.status, group.serial))) return;
+    }
   }
 
   async function applyBulkPaste(ids: string[], status: CardStatus) {
@@ -318,6 +349,7 @@ export function Checklist({
   }
 
   if (loading && !set) return <p className="text-muted-foreground">Loading...</p>;
+  if (loadError) return <p className="text-muted-foreground">Couldn't load this set.</p>;
   if (notFound || !set) return <p className="text-muted-foreground">Set not found.</p>;
 
   const imageSearchContext = `${set.year} ${set.brand} ${set.product_line}`;
