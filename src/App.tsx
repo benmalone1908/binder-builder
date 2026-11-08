@@ -6,7 +6,7 @@ import { MySetsProvider } from "@/contexts/MySetsContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
 import MySets from "./pages/MySets";
-import CardSearch from "./pages/CardSearch";
+import { FindCard } from "@/components/search/FindCard";
 import BrowseLibrary from "./pages/BrowseLibrary";
 import Admin from "./pages/Admin";
 import Login from "./pages/Login";
@@ -33,7 +33,7 @@ const App = () => (
             path="/"
             element={
               <ProtectedRoute>
-                <AppShell fullBleed>
+                <AppShell fullBleed headerSlot={<FindCard />}>
                   <MySets />
                 </AppShell>
               </ProtectedRoute>
@@ -43,7 +43,7 @@ const App = () => (
             path="/sets/:id"
             element={
               <ProtectedRoute>
-                <AppShell fullBleed>
+                <AppShell fullBleed headerSlot={<FindCard />}>
                   <MySets />
                 </AppShell>
               </ProtectedRoute>
@@ -53,18 +53,8 @@ const App = () => (
             path="/library"
             element={
               <ProtectedRoute>
-                <AppShell>
+                <AppShell headerSlot={<FindCard />}>
                   <BrowseLibrary />
-                </AppShell>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/search"
-            element={
-              <ProtectedRoute>
-                <AppShell>
-                  <CardSearch />
                 </AppShell>
               </ProtectedRoute>
             }
@@ -73,7 +63,7 @@ const App = () => (
             path="/admin"
             element={
               <ProtectedRoute adminOnly>
-                <AppShell>
+                <AppShell headerSlot={<FindCard />}>
                   <Admin />
                 </AppShell>
               </ProtectedRoute>

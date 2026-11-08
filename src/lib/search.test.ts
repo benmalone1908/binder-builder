@@ -1,0 +1,86 @@
+import { describe, it, expect } from "vitest";
+import { searchCards, searchSets } from "./search";
+import { makeSet } from "@/test/fixtures";
+import type { LiteItem, UserStatus } from "./types";
+
+const item = (o: Partial<LiteItem> & { id: string; library_set_id: string }): LiteItem => ({
+  card_number: "1",
+  player_name: "Someone",
+  team: null,
+  parallel: null,
+  parallel_print_run: null,
+  year: null,
+  ...o,
+});
+
+const bowman = makeSet({ id: "s1", name: "Bowman Chrome", brand: "Bowman", year: 2024 });
+const topps = makeSet({ id: "s2", name: "Topps Series 1", brand: "Topps", product_line: "Series 1", year: 2023 });
+const setsById = new Map([bowman, topps].map((s) => [s.id, s]));
+const noStatus = new Map<string, UserStatus>();
+
+describe("searchCards", () => {
+  it("matches every token across card and set fields", () => {
+    const items = [
+      item({ id: "a", library_set_id: "s1", player_name: "Jordan Holliday" }),
+      item({ id: "b", library_set_id: "s2", player_name: "Jordan Holliday" }),
+    ];
+    const hits = searchCards(items, setsById, noStatus, "holliday bowman");
+    expect(hits.map((h) => h.item.id)).toEqual(["a"]);
+    expect(hits[0].set.id).toBe("s1");
+    expect(hits[0].status).toBe("need");
+  });
+
+  it("uses the status map when present", () => {
+    const statusMap = new Map<string, UserStatus>([
+      ["a", { status: "owned", serial_owned: null, updated_at: "x" }],
+    ]);
+    const hits = searchCards([item({ id: "a", library_set_id: "s1" })], setsById, statusMap, "someone");
+    expect(hits[0].status).toBe("owned");
+  });
+
+  it("ranks exact card number above player-name matches", () => {
+    const items = [
+      item({ id: "p", library_set_id: "s1", card_number: "5", player_name: "Hol Smith" }),
+      item({ id: "n", library_set_id: "s1", card_number: "hol", player_name: "Zed" }),
+      item({ id: "r", library_set_id: "s1", card_number: "9", player_name: "Zed Hol" }),
+    ];
+    const ids = searchCards(items, setsById, noStatus, "hol").map((h) => h.item.id);
+    expect(ids).toEqual(["n", "p", "r"]);
+  });
+
+  it("skips items whose set is missing and respects the limit", () => {
+    const items = [
+      item({ id: "x", library_set_id: "gone" }),
+      ...Array.from({ length: 12 }, (_, i) =>
+        item({ id: `i${i}`, library_set_id: "s1", card_number: String(i + 1) }),
+      ),
+    ];
+    const hits = searchCards(items, setsById, noStatus, "someone", 8);
+    expect(hits).toHaveLength(8);
+    expect(hits.some((h) => h.item.id === "x")).toBe(false);
+  });
+
+  it("orders ties by set year desc then card number", () => {
+    const items = [
+      item({ id: "old", library_set_id: "s2", card_number: "1" }),
+      item({ id: "n10", library_set_id: "s1", card_number: "10" }),
+      item({ id: "n2", library_set_id: "s1", card_number: "2" }),
+    ];
+    const ids = searchCards(items, setsById, noStatus, "someone").map((h) => h.item.id);
+    expect(ids).toEqual(["n2", "n10", "old"]);
+  });
+});
+
+describe("searchSets", () => {
+  it("matches all tokens, orders by year desc then name, honors limit", () => {
+    const sets = [
+      makeSet({ id: "a", name: "Alpha", year: 2020 }),
+      makeSet({ id: "b", name: "Beta", year: 2024 }),
+      makeSet({ id: "c", name: "Aardvark", year: 2024 }),
+    ];
+    expect(searchSets(sets, "chrome").map((s) => s.id)).toEqual(["c", "b", "a"]);
+    expect(searchSets(sets, "chrome 2024").map((s) => s.id)).toEqual(["c", "b"]);
+    expect(searchSets(sets, "chrome", 1)).toHaveLength(1);
+    expect(searchSets(sets, "zzz")).toEqual([]);
+  });
+});
