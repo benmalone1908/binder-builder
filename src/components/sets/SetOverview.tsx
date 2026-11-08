@@ -58,9 +58,10 @@ export function SetOverview({ onOpenSet, onOpenCard, groupBy = "year" }: SetOver
   const dashboard = useMemo(
     () => ({
       totals: totals(sets, statsMap),
-      recentCards: recentlyUpdatedCards(items, statusMap, setsById),
-      recentSets: recentlyAddedSets(sets),
-      closest: closestToCompletion(sets, statsMap),
+      // The tiles show a count; the modals behind them can afford longer lists.
+      recentCards: recentlyUpdatedCards(items, statusMap, setsById, 20),
+      recentSets: recentlyAddedSets(sets, 10),
+      closest: closestToCompletion(sets, statsMap, 10),
     }),
     [sets, setsById, items, statusMap, statsMap],
   );

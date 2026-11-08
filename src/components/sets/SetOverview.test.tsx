@@ -69,11 +69,29 @@ describe("SetOverview", () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it("renders the four dashboard panels", () => {
+  it("renders the four dashboard tiles as buttons", () => {
     renderOverview();
     for (const name of ["Totals", "Recently updated cards", "Recently added sets", "Closest to completion"]) {
-      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens the totals breakdown from the Totals tile", async () => {
+    renderOverview();
+    await userEvent.click(screen.getByRole("button", { name: "Totals" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "Totals" })).toBeInTheDocument();
+    expect(dialog.getByText("Completed")).toBeInTheDocument();
+    expect(dialog.getByText("Have")).toBeInTheDocument();
+  });
+
+  it("opens a set from the closest-to-completion modal and closes it", async () => {
+    const { onOpenSet } = renderOverview();
+    await userEvent.click(screen.getByRole("button", { name: "Closest to completion" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByText("Partial Set 2024"));
+    expect(onOpenSet).toHaveBeenCalledWith("part");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("lists a zero-card set under Open and not under Completed", async () => {
@@ -123,9 +141,15 @@ describe("SetOverview", () => {
       ["i1", { status: "owned", serial_owned: null, updated_at: "2026-11-01T00:00:00Z" }],
     ]);
     const { onOpenCard } = renderOverview();
-    expect(screen.getByText(new Date("2026-11-01T00:00:00Z").toLocaleDateString())).toBeInTheDocument();
-    await userEvent.click(screen.getByText("#7 Mickey Mantle · Topps 2024"));
+    const tile = screen.getByRole("button", { name: "Recently updated cards" });
+    expect(tile).toHaveTextContent("1");
+    expect(tile).toHaveTextContent("#7 Mickey Mantle · Topps 2024");
+    await userEvent.click(tile);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(new Date("2026-11-01T00:00:00Z").toLocaleDateString())).toBeInTheDocument();
+    await userEvent.click(dialog.getByText("#7 Mickey Mantle · Topps 2024"));
     expect(onOpenCard).toHaveBeenCalledWith("s1", "i1");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows the empty state with a Browse Library link", () => {

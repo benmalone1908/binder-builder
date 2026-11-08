@@ -75,7 +75,7 @@ describe("MySets", () => {
 
   it("shows the collection overview when nothing is selected", () => {
     renderAt("/");
-    expect(screen.getByRole("heading", { name: "Totals" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Totals" })).toBeInTheDocument();
   });
 
   it("opening a card from the overview deep-links to it", async () => {
@@ -96,7 +96,8 @@ describe("MySets", () => {
       statusMap: new Map([["i1", { status: "owned", serial_owned: null, updated_at: "2026-11-01T00:00:00Z" }]]),
     };
     renderAt("/");
-    await userEvent.click(screen.getByText(/#1 Aaron Judge/));
+    await userEvent.click(screen.getByRole("button", { name: "Recently updated cards" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByText(/#1 Aaron Judge/));
     expect(screen.getByTestId("location")).toHaveTextContent("/sets/s1");
     expect(screen.getByText("detail:s1")).toBeInTheDocument();
   });
@@ -122,7 +123,7 @@ describe("MySets", () => {
   it("deep link to a set missing from the library returns to /", async () => {
     mock.resolveFor("library_sets", { data: null });
     renderAt("/sets/gone");
-    expect(await screen.findByRole("heading", { name: "Totals" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Totals" })).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
   });
 
