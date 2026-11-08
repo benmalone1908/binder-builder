@@ -1,7 +1,6 @@
-import type { Tables } from "@/integrations/supabase/types";
+import type { ChecklistItem } from "@/lib/checklist";
 
-type ChecklistItem = Tables<"library_checklist_items">;
-
+// Status is written as the DB value (need/pending/owned) so exports round-trip with imports.
 export function exportChecklistToCSV(
   setName: string,
   items: ChecklistItem[]

@@ -17,8 +17,8 @@ vi.mock("@/contexts/AuthContext", () => ({
 const mySets = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/contexts/MySetsContext", () => ({ useMySets: () => mySets.value }));
 
-vi.mock("@/components/sets/SetDetailContent", () => ({
-  SetDetailContent: ({ setId }: { setId: string }) => <div>detail:{setId}</div>,
+vi.mock("@/components/checklist/Checklist", () => ({
+  Checklist: ({ setId }: { setId: string }) => <div>detail:{setId}</div>,
 }));
 
 import MySets from "./MySets";

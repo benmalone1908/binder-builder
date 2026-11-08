@@ -29,10 +29,12 @@ export interface ChecklistRowProps {
   leaving?: boolean;
   highlighted?: boolean;
   dragHandle?: ReactNode;
+  // Set-level words (year, brand, product line) that make the image search find this exact card.
+  imageSearchContext?: string;
 }
 
-function imageSearchUrl(item: ChecklistItem): string {
-  const parts = [item.year, item.player_name, item.parallel, `#${item.card_number}`, "baseball card"];
+function imageSearchUrl(item: ChecklistItem, context?: string): string {
+  const parts = [context || item.year, item.player_name, item.parallel, `#${item.card_number}`, "baseball card"];
   const query = parts.filter(Boolean).join(" ");
   return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`;
 }
@@ -52,12 +54,17 @@ export function ChecklistRow({
   leaving,
   highlighted,
   dragHandle,
+  imageSearchContext,
 }: ChecklistRowProps) {
   const [editingField, setEditingField] = useState<EditableField | null>(null);
   const [editValue, setEditValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   // Radix reports checked state only, so the modifier comes from the click that caused it.
   const shiftRef = useRef(false);
+  // Enter commits and then the input's blur fires too; only the first may save.
+  const inFlight = useRef(false);
+  // Escape unmounts the input, and the blur that follows must not save the discarded text.
+  const cancelled = useRef(false);
   const canEdit = isAdmin && !readOnly;
 
   useEffect(() => {
@@ -68,12 +75,15 @@ export function ChecklistRow({
   }, [editingField]);
 
   function startEditing(field: EditableField) {
+    inFlight.current = false;
+    cancelled.current = false;
     setEditingField(field);
     setEditValue(item[field] ?? "");
   }
 
   async function commitEdit() {
-    if (!editingField) return;
+    if (!editingField || inFlight.current || cancelled.current) return;
+    inFlight.current = true;
     const field = editingField;
     const trimmed = editValue.trim();
     if (trimmed === (item[field] ?? "")) {
@@ -85,6 +95,8 @@ export function ChecklistRow({
       .update({ [field]: trimmed || null })
       .eq("id", item.id);
     if (error) {
+      // Stay in edit mode so the user can retry.
+      inFlight.current = false;
       toast.error("Failed to save");
       return;
     }
@@ -104,7 +116,10 @@ export function ChecklistRow({
           onBlur={commitEdit}
           onKeyDown={(e) => {
             if (e.key === "Enter") commitEdit();
-            if (e.key === "Escape") setEditingField(null);
+            if (e.key === "Escape") {
+              cancelled.current = true;
+              setEditingField(null);
+            }
           }}
           className="h-7 px-1.5 text-sm"
         />
@@ -143,6 +158,7 @@ export function ChecklistRow({
 
   return (
     <TableRow
+      data-item-id={item.id}
       className={cn(
         "group border-b border-border/40 hover:bg-muted/40",
         selected && "bg-accent/30",
@@ -213,7 +229,7 @@ export function ChecklistRow({
         {!readOnly && (
           <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
             <a
-              href={imageSearchUrl(item)}
+              href={imageSearchUrl(item, imageSearchContext)}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Search images"

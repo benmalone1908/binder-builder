@@ -1,268 +1,187 @@
-import { Search, MoreHorizontal, X, ChevronDown } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  DropdownMenuLabel,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
-import { STATUS_FILTER_LABELS, STATUS_LABELS, type StatusFilter } from "@/lib/status";
-
-interface ChecklistStats {
-  total: number;
-  owned: number;
-  pending: number;
-  need: number;
-}
+import type { ChecklistStats } from "@/lib/checklist";
+import { CARD_STATUSES, STATUS_LABELS, type CardStatus, type StatusFilter } from "@/lib/status";
+import { StatusFilterControl } from "./StatusFilterControl";
 
 interface ChecklistToolbarProps {
-  searchTerm: string;
-  onSearchChange: (value: string) => void;
+  search: string;
+  onSearchChange(v: string): void;
   statusFilter: StatusFilter;
-  onStatusFilterChange: (value: StatusFilter) => void;
+  onStatusFilterChange(v: StatusFilter): void;
   stats: ChecklistStats;
   selectedCount: number;
-  onBulkStatusChange: (status: "need" | "pending" | "owned") => void;
-  onBulkDelete?: () => void;
-  onBulkYearChange?: () => void;
-  isMultiYear?: boolean;
-  isRainbow?: boolean;
-  onClearSelection: () => void;
-  onAddCard: () => void;
-  onImport: () => void;
-  onExport: () => void;
-  onBulkPaste: () => void;
+  onClearSelection(): void;
+  onMarkSelected(s: CardStatus): void;
+  isAdmin: boolean;
+  isMultiYear: boolean;
+  isRainbow: boolean;
+  readOnly: boolean;
+  onExport(): void;
+  onBulkPaste(): void;
+  onMarkAllShown(s: CardStatus): void;
+  onAddCard?(): void;
+  onImport?(): void;
+  onAddParallel?(): void;
+  onChangeYear?(): void;
+  onDeleteSelected?(): void;
+  onExpandAll?(): void;
+  onCollapseAll?(): void;
 }
 
 export function ChecklistToolbar({
-  searchTerm,
+  search,
   onSearchChange,
   statusFilter,
   onStatusFilterChange,
   stats,
   selectedCount,
-  onBulkStatusChange,
-  onBulkDelete,
-  onBulkYearChange,
+  onClearSelection,
+  onMarkSelected,
+  isAdmin,
   isMultiYear,
   isRainbow,
-  onClearSelection,
-  onAddCard,
-  onImport,
+  readOnly,
   onExport,
   onBulkPaste,
+  onMarkAllShown,
+  onAddCard,
+  onImport,
+  onAddParallel,
+  onChangeYear,
+  onDeleteSelected,
+  onExpandAll,
+  onCollapseAll,
 }: ChecklistToolbarProps) {
-  const completionPct = stats.total > 0 ? Math.round((stats.owned / stats.total) * 100) : 0;
+  const showAdminActions = isAdmin && (onAddCard || onImport || (isRainbow && onAddParallel));
 
   return (
-    <div className="space-y-2">
-      {/* Main toolbar - single row */}
-      <div className="flex items-center gap-2">
-        {/* Search */}
-        <div className="relative w-56">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Search..."
-            value={searchTerm}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="h-8 pl-8 pr-2 text-sm"
-          />
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative w-56">
+        <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          aria-label="Search cards"
+          placeholder="Search..."
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="h-8 pl-8 pr-2 text-sm"
+        />
+      </div>
+
+      <StatusFilterControl value={statusFilter} onChange={onStatusFilterChange} counts={stats} />
+
+      {isMultiYear && (
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={onExpandAll}>
+            Expand all
+          </Button>
+          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={onCollapseAll}>
+            Collapse all
+          </Button>
         </div>
+      )}
 
-        {/* Status filter dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5">
-              <span className="text-xs font-medium">
-                {STATUS_FILTER_LABELS[statusFilter]}
-              </span>
-              <ChevronDown className="h-3 w-3 opacity-50" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-32">
-            <DropdownMenuItem
-              onClick={() => onStatusFilterChange("all")}
-              className={cn("text-xs", statusFilter === "all" && "bg-accent")}
-            >
-              {STATUS_FILTER_LABELS.all}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => onStatusFilterChange("need")}
-              className={cn("text-xs", statusFilter === "need" && "bg-accent")}
-            >
-              {STATUS_FILTER_LABELS.need}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => onStatusFilterChange("pending")}
-              className={cn("text-xs", statusFilter === "pending" && "bg-accent")}
-            >
-              {STATUS_FILTER_LABELS.pending}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => onStatusFilterChange("owned")}
-              className={cn("text-xs", statusFilter === "owned" && "bg-accent")}
-            >
-              {STATUS_FILTER_LABELS.owned}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* Stats - inline compact display */}
-        <div className="flex items-center gap-3 px-3 py-1 rounded-md bg-[#0F2A44]/5 border border-[#0F2A44]/10">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-[#0F2A44]">{stats.owned}/{stats.total}</span>
-            <span className="text-[10px] text-muted-foreground font-medium">({completionPct}%)</span>
-          </div>
-          {stats.pending > 0 && (
-            <>
-              <div className="w-px h-3 bg-border" />
-              <span className="text-[10px] text-muted-foreground">
-                <span className="font-medium">{stats.pending}</span> pending
-              </span>
-            </>
-          )}
-          <div className="w-px h-3 bg-border" />
-          <span className="text-[10px] text-muted-foreground">
-            <span className="font-medium">{stats.need}</span> need
-          </span>
-        </div>
-
-        {/* Selection state */}
-        {selectedCount > 0 && (
+      <div className="ml-auto flex items-center gap-1">
+        {!readOnly && selectedCount > 0 && (
           <>
-            <div className="w-px h-4 bg-border ml-1" />
-            <Badge variant="secondary" className="h-6 gap-1 px-2">
-              <span className="text-xs font-medium">{selectedCount} selected</span>
-            </Badge>
+            <span className="text-xs font-medium text-muted-foreground">{selectedCount} selected</span>
             <Button
               variant="ghost"
               size="sm"
+              aria-label="Clear selection"
               onClick={onClearSelection}
-              className="h-6 px-2 text-xs"
+              className="h-7 px-2"
             >
               <X className="h-3 w-3" />
             </Button>
-          </>
-        )}
-
-        {/* Actions menu */}
-        <div className="ml-auto flex items-center gap-1">
-          {selectedCount > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 gap-1.5">
-                  <span className="text-xs font-medium">Batch Actions</span>
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                  Selected
                   <ChevronDown className="h-3 w-3 opacity-50" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
-                <DropdownMenuLabel className="text-xs">Set Status</DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={() => onBulkStatusChange("need")}
-                  className="text-xs"
-                >
-                  Mark as {STATUS_LABELS.need}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => onBulkStatusChange("pending")}
-                  className="text-xs"
-                >
-                  Mark as {STATUS_LABELS.pending}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => onBulkStatusChange("owned")}
-                  className="text-xs"
-                >
-                  Mark as {STATUS_LABELS.owned}
-                </DropdownMenuItem>
-                {isMultiYear && onBulkYearChange && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={onBulkYearChange}
-                      className="text-xs"
-                    >
-                      Change Year
-                    </DropdownMenuItem>
-                  </>
+              <DropdownMenuContent align="end" className="w-44">
+                {CARD_STATUSES.map((s) => (
+                  <DropdownMenuItem key={s} className="text-xs" onSelect={() => onMarkSelected(s)}>
+                    Mark {STATUS_LABELS[s]}
+                  </DropdownMenuItem>
+                ))}
+                {isAdmin && ((isMultiYear && onChangeYear) || onDeleteSelected) && <DropdownMenuSeparator />}
+                {isAdmin && isMultiYear && onChangeYear && (
+                  <DropdownMenuItem className="text-xs" onSelect={onChangeYear}>
+                    Change year
+                  </DropdownMenuItem>
                 )}
-                {onBulkDelete && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={onBulkDelete}
-                      className="text-xs text-destructive focus:text-destructive"
-                    >
-                      Delete Selected
-                    </DropdownMenuItem>
-                  </>
+                {isAdmin && onDeleteSelected && (
+                  <DropdownMenuItem
+                    className="text-xs text-destructive focus:text-destructive"
+                    onSelect={onDeleteSelected}
+                  >
+                    Delete selected
+                  </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
+          </>
+        )}
 
+        {!readOnly && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 gap-1.5">
-                <span className="text-xs font-medium">Actions</span>
-                <MoreHorizontal className="h-3.5 w-3.5" />
+              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                Actions
+                <ChevronDown className="h-3 w-3 opacity-50" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
-              {isRainbow ? (
-                <DropdownMenuItem onClick={onAddCard} className="text-xs">
-                  Add Parallel
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className="text-xs">
-                    Add Card(s)
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuItem onClick={onAddCard} className="text-xs">
-                      Single Card
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={onImport} className="text-xs">
-                      Bulk Cards
-                    </DropdownMenuItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              )}
-              {!isRainbow && (
-                <DropdownMenuItem onClick={onBulkPaste} className="text-xs">
-                  Bulk Status Update
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={onExport}
-                disabled={stats.total === 0}
-                className="text-xs"
-              >
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem className="text-xs" disabled={stats.total === 0} onSelect={onExport}>
                 Export CSV
               </DropdownMenuItem>
+              <DropdownMenuItem className="text-xs" onSelect={onBulkPaste}>
+                Bulk status by card numbers
+              </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="text-xs">Mark all shown as</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {CARD_STATUSES.map((s) => (
+                    <DropdownMenuItem key={s} className="text-xs" onSelect={() => onMarkAllShown(s)}>
+                      {STATUS_LABELS[s]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              {showAdminActions && <DropdownMenuSeparator />}
+              {isAdmin && onAddCard && !isRainbow && (
+                <DropdownMenuItem className="text-xs" onSelect={onAddCard}>
+                  Add card
+                </DropdownMenuItem>
+              )}
+              {isAdmin && onImport && (
+                <DropdownMenuItem className="text-xs" onSelect={onImport}>
+                  Import cards
+                </DropdownMenuItem>
+              )}
+              {isAdmin && isRainbow && onAddParallel && (
+                <DropdownMenuItem className="text-xs" onSelect={onAddParallel}>
+                  Add parallel
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        )}
       </div>
-
-      {/* Completion bar - subtle visual feedback */}
-      {stats.total > 0 && (
-        <div className="h-1 w-full bg-muted rounded-full overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-[#F97316] to-[#F97316]/80 transition-all duration-300"
-            style={{ width: `${completionPct}%` }}
-          />
-        </div>
-      )}
     </div>
   );
 }

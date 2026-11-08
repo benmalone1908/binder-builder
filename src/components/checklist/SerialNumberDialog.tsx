@@ -1,7 +1,4 @@
 import { useState, useEffect } from "react";
-import { setCardStatus, setSerialOwned } from "@/data/card-status";
-import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -15,21 +12,21 @@ import { Label } from "@/components/ui/label";
 interface SerialNumberDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  itemId: string;
   parallel: string | null;
   printRun: string | null;
-  onSuccess: () => void;
+  // The caller persists, so the checklist and My Sets stay in step with the write.
+  onSave: (serial: string | null) => Promise<boolean>;
+  onSkip: () => Promise<boolean>;
 }
 
 export function SerialNumberDialog({
   open,
   onOpenChange,
-  itemId,
   parallel,
   printRun,
-  onSuccess,
+  onSave,
+  onSkip,
 }: SerialNumberDialogProps) {
-  const { user } = useAuth();
   const [serialNumber, setSerialNumber] = useState("");
 
   useEffect(() => {
@@ -40,33 +37,11 @@ export function SerialNumberDialog({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!user) return;
-
-    const { error } = await setSerialOwned(user.id, itemId, serialNumber.trim() || null);
-
-    if (error) {
-      toast.error("Failed to update: " + error.message);
-      return;
-    }
-
-    toast.success("Card marked as owned");
-    onOpenChange(false);
-    onSuccess();
+    if (await onSave(serialNumber.trim() || null)) onOpenChange(false);
   }
 
-  function handleSkip() {
-    if (!user) return;
-    // Mark as owned without serial number
-    setCardStatus(user.id, itemId, "owned")
-      .then(({ error }) => {
-        if (error) {
-          toast.error("Failed to update: " + error.message);
-          return;
-        }
-        toast.success("Card marked as owned");
-        onOpenChange(false);
-        onSuccess();
-      });
+  async function handleSkip() {
+    if (await onSkip()) onOpenChange(false);
   }
 
   return (

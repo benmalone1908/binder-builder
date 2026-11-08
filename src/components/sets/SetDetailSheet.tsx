@@ -3,7 +3,7 @@ import {
   SheetContent,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { SetDetailContent } from "./SetDetailContent";
+import { Checklist } from "@/components/checklist/Checklist";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 
 interface SetDetailSheetProps {
@@ -24,11 +24,7 @@ export function SetDetailSheet({ setId, open, onOpenChange }: SetDetailSheetProp
         <VisuallyHidden>
           <SheetTitle>Set Details</SheetTitle>
         </VisuallyHidden>
-        <SetDetailContent
-          setId={setId}
-          isCompact={true}
-          onClose={() => onOpenChange(false)}
-        />
+        <Checklist setId={setId} />
       </SheetContent>
     </Sheet>
   );

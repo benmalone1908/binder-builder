@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMySets } from "@/contexts/MySetsContext";
 import type { GroupBy } from "@/lib/set-grouping";
 import { TwoPane } from "@/components/layout/TwoPane";
 import { SetListPane } from "@/components/sets/SetListPane";
-import { SetDetailContent } from "@/components/sets/SetDetailContent";
+import { Checklist } from "@/components/checklist/Checklist";
 import { SetNotInCollection } from "@/components/sets/SetNotInCollection";
 
 const COLLAPSED_KEY = "bindered.setPaneCollapsed";
@@ -29,6 +29,7 @@ function writeCollapsed(value: boolean) {
 export default function MySets() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { setsById, loading, reload } = useMySets();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [groupBy, setGroupBy] = useState<GroupBy>("year");
@@ -45,7 +46,7 @@ export default function MySets() {
   if (!selectedId) {
     right = <p className="text-muted-foreground">Select a set</p>;
   } else if (setsById.has(selectedId)) {
-    right = <SetDetailContent key={selectedId} setId={selectedId} isCompact={false} />;
+    right = <Checklist key={selectedId} setId={selectedId} highlightItemId={searchParams.get("card")} />;
   } else if (loading) {
     // Until My Sets has loaded, an absent id doesn't mean the set isn't the user's.
     right = <p className="text-muted-foreground">Loading...</p>;

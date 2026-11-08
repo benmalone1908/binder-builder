@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { supabase } from "@/integrations/supabase/client";
 import userEvent from "@testing-library/user-event";
 import { Table, TableBody } from "@/components/ui/table";
 import type { ChecklistItem } from "@/lib/checklist";
@@ -107,6 +108,45 @@ describe("ChecklistRow", () => {
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(link.getAttribute("href")).toContain("tbm=isch");
+  });
+
+  it("includes the set context in the image search query", () => {
+    renderRow({ imageSearchContext: "2024 Topps Chrome" });
+    const href = screen.getByRole("link", { name: "Search images" }).getAttribute("href")!;
+    expect(decodeURIComponent(href)).toContain("q=2024 Topps Chrome Mike Trout");
+  });
+
+  it("saves once when Enter is followed by blur", async () => {
+    let resolve!: (v: { error: null }) => void;
+    const update = vi.fn(() => ({ eq: () => new Promise((r) => (resolve = r)) }));
+    vi.mocked(supabase.from).mockReturnValue({ update } as never);
+    const onFieldChange = vi.fn();
+    renderRow({ isAdmin: true, onFieldChange });
+    await userEvent.click(screen.getByText("Mike Trout"));
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "Mike Trout Jr" } });
+    act(() => {
+      fireEvent.keyDown(input, { key: "Enter" });
+      fireEvent.blur(input);
+    });
+    await act(async () => resolve({ error: null }));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(onFieldChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not save the discarded value when Escape is followed by blur", () => {
+    const update = vi.fn();
+    vi.mocked(supabase.from).mockReturnValue({ update } as never);
+    renderRow({ isAdmin: true });
+    fireEvent.click(screen.getByText("Mike Trout"));
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "Someone Else" } });
+    act(() => {
+      fireEvent.keyDown(input, { key: "Escape" });
+      fireEvent.blur(input);
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("applies leaving, highlighted, and showYear", () => {

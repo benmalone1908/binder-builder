@@ -141,6 +141,13 @@ describe("groupByYear", () => {
     expect(g2020.groups.map((g) => g.parallel)).toEqual([null, "Gold", "Blue"]);
     expect(g2020.groups[1].items).toEqual([b, d]);
   });
+  test("treats an empty-string parallel as the base group", () => {
+    const blank = item({ year: 2022, parallel: "" });
+    const plain = item({ year: 2022 });
+    const [g] = groupByYear([blank, plain], [blank, plain]);
+    expect(g.groups).toHaveLength(1);
+    expect(g.groups[0]).toEqual({ parallel: null, items: [blank, plain] });
+  });
   test("computes stats from all items, not just filtered", () => {
     const out = groupByYear([a1], all);
     expect(out).toHaveLength(1);

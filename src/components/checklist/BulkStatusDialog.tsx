@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { setCardStatuses } from "@/data/card-status";
-import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import {
@@ -40,16 +38,16 @@ interface BulkStatusDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   items: ChecklistItem[];
-  onSuccess: () => void;
+  // The caller persists, so the checklist and My Sets stay in step with the write.
+  onApply: (itemIds: string[], status: CardStatus) => Promise<boolean>;
 }
 
 export function BulkStatusDialog({
   open,
   onOpenChange,
   items,
-  onSuccess,
+  onApply,
 }: BulkStatusDialogProps) {
-  const { user } = useAuth();
   const [rawText, setRawText] = useState("");
   const [targetStatus, setTargetStatus] = useState<CardStatus>("owned");
   const [matches, setMatches] = useState<MatchResult[] | null>(null);
@@ -80,7 +78,7 @@ export function BulkStatusDialog({
   }
 
   async function handleApply() {
-    if (!matches || !user) return;
+    if (!matches) return;
 
     const toUpdate = matches
       .filter((m) => m.matched && m.matched.status !== targetStatus)
@@ -93,10 +91,8 @@ export function BulkStatusDialog({
 
     setUpdating(true);
 
-    const { error } = await setCardStatuses(user.id, toUpdate, targetStatus);
-
-    if (error) {
-      toast.error("Failed to update: " + error.message);
+    const ok = await onApply(toUpdate, targetStatus);
+    if (!ok) {
       setUpdating(false);
       return;
     }
@@ -104,7 +100,6 @@ export function BulkStatusDialog({
     toast.success(`Updated ${toUpdate.length} cards to "${targetStatus}"`);
     setUpdating(false);
     handleClose(false);
-    onSuccess();
   }
 
   function handleClose(open: boolean) {

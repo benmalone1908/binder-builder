@@ -123,10 +123,12 @@ export function groupByYear(filtered: ChecklistItem[], all: ChecklistItem[]): Ye
 
   return years.map((year) => {
     const items = byYear.get(year)!;
-    const base = items.filter((i) => i.parallel === null);
+    // Imports can store a blank parallel as "", which is still the base card.
+    const isBase = (i: ChecklistItem) => i.parallel === null || i.parallel === "";
+    const base = items.filter(isBase);
     const parallels = new Map<string, ChecklistItem[]>();
     for (const item of items) {
-      if (item.parallel === null) continue;
+      if (isBase(item) || item.parallel === null) continue;
       const list = parallels.get(item.parallel);
       if (list) list.push(item);
       else parallels.set(item.parallel, [item]);
