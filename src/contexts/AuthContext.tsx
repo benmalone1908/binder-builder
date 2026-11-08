@@ -44,7 +44,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) {
         console.error("Failed to fetch profile:", error);
       } else {
-        setProfile(data);
+        // postgrest-js drops the is_admin column from select("*") typing because
+        // a same-named public.is_admin() function exists; the column is returned.
+        setProfile(data as unknown as UserProfile);
       }
     } catch (err) {
       console.error("Profile fetch error:", err);

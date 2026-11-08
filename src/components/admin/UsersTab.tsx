@@ -82,7 +82,9 @@ export function UsersTab() {
       return;
     }
 
-    setUsers(data || []);
+    // postgrest-js drops the is_admin column from select("*") typing because
+    // a same-named public.is_admin() function exists; the column is returned.
+    setUsers((data || []) as unknown as UserProfile[]);
 
     // Load set counts per user
     const { data: userSets } = await supabase

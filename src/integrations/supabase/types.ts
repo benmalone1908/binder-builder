@@ -7,140 +7,179 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.1"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
-      user_profiles: {
+      brands: {
         Row: {
-          id: string
-          email: string
-          full_name: string | null
-          is_admin: boolean
-          trial_ends_at: string | null
-          subscription_status: string
-          subscription_tier: string
           created_at: string
-          updated_at: string
+          id: string
+          name: string
         }
         Insert: {
-          id: string
-          email: string
-          full_name?: string | null
-          is_admin?: boolean
-          trial_ends_at?: string | null
-          subscription_status?: string
-          subscription_tier?: string
           created_at?: string
-          updated_at?: string
+          id?: string
+          name: string
         }
         Update: {
-          id?: string
-          email?: string
-          full_name?: string | null
-          is_admin?: boolean
-          trial_ends_at?: string | null
-          subscription_status?: string
-          subscription_tier?: string
           created_at?: string
-          updated_at?: string
+          id?: string
+          name?: string
         }
         Relationships: []
       }
-      library_sets: {
+      curated_share_sets: {
         Row: {
+          curated_share_id: string
           id: string
-          name: string
-          year: number
-          brand: string
-          product_line: string
-          set_type: Database["public"]["Enums"]["set_type"]
-          insert_set_name: string | null
-          parent_set_id: string | null
-          cover_image_url: string | null
-          notes: string | null
-          sport: string
-          created_at: string
-          updated_at: string
+          library_set_id: string
         }
         Insert: {
+          curated_share_id: string
           id?: string
-          name: string
-          year: number
-          brand: string
-          product_line: string
-          set_type?: Database["public"]["Enums"]["set_type"]
-          insert_set_name?: string | null
-          parent_set_id?: string | null
-          cover_image_url?: string | null
-          notes?: string | null
-          sport?: string
-          created_at?: string
-          updated_at?: string
+          library_set_id: string
         }
         Update: {
+          curated_share_id?: string
+          id?: string
+          library_set_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curated_share_sets_curated_share_id_fkey"
+            columns: ["curated_share_id"]
+            isOneToOne: false
+            referencedRelation: "curated_shares"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "curated_share_sets_library_set_id_fkey"
+            columns: ["library_set_id"]
+            isOneToOne: false
+            referencedRelation: "library_sets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      curated_shares: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          token: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          token?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      insert_sets: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
           id?: string
           name?: string
-          year?: number
-          brand?: string
-          product_line?: string
-          set_type?: Database["public"]["Enums"]["set_type"]
-          insert_set_name?: string | null
-          parent_set_id?: string | null
-          cover_image_url?: string | null
-          notes?: string | null
-          sport?: string
-          created_at?: string
-          updated_at?: string
         }
         Relationships: []
       }
       library_checklist_items: {
         Row: {
+          card_number: string
+          created_at: string
+          display_order: number | null
           id: string
           library_set_id: string
-          card_number: string
-          player_name: string
-          team: string | null
-          subset_name: string | null
           parallel: string | null
           parallel_print_run: string | null
+          player_name: string
           serial_owned: string | null
-          year: number | null
           status: Database["public"]["Enums"]["card_status"]
-          display_order: number | null
-          created_at: string
+          subset_name: string | null
+          team: string | null
           updated_at: string
+          year: number | null
         }
         Insert: {
+          card_number: string
+          created_at?: string
+          display_order?: number | null
           id?: string
           library_set_id: string
-          card_number: string
-          player_name: string
-          team?: string | null
-          subset_name?: string | null
           parallel?: string | null
           parallel_print_run?: string | null
+          player_name: string
           serial_owned?: string | null
-          year?: number | null
           status?: Database["public"]["Enums"]["card_status"]
-          display_order?: number | null
-          created_at?: string
+          subset_name?: string | null
+          team?: string | null
           updated_at?: string
+          year?: number | null
         }
         Update: {
+          card_number?: string
+          created_at?: string
+          display_order?: number | null
           id?: string
           library_set_id?: string
-          card_number?: string
-          player_name?: string
-          team?: string | null
-          subset_name?: string | null
           parallel?: string | null
           parallel_print_run?: string | null
+          player_name?: string
           serial_owned?: string | null
-          year?: number | null
           status?: Database["public"]["Enums"]["card_status"]
-          display_order?: number | null
-          created_at?: string
+          subset_name?: string | null
+          team?: string | null
           updated_at?: string
+          year?: number | null
         }
         Relationships: [
           {
@@ -149,71 +188,145 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "library_sets"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
-      user_sets: {
+      library_sets: {
         Row: {
+          brand: string
+          cover_image_url: string | null
+          created_at: string
           id: string
-          user_id: string
-          library_set_id: string
-          added_at: string
+          insert_set_name: string | null
+          name: string
           notes: string | null
+          parent_set_id: string | null
+          product_line: string
+          set_type: Database["public"]["Enums"]["set_type"]
+          sport: string
+          updated_at: string
+          year: number
         }
         Insert: {
+          brand: string
+          cover_image_url?: string | null
+          created_at?: string
           id?: string
-          user_id: string
-          library_set_id: string
-          added_at?: string
+          insert_set_name?: string | null
+          name: string
           notes?: string | null
+          parent_set_id?: string | null
+          product_line: string
+          set_type?: Database["public"]["Enums"]["set_type"]
+          sport?: string
+          updated_at?: string
+          year: number
         }
         Update: {
+          brand?: string
+          cover_image_url?: string | null
+          created_at?: string
           id?: string
-          user_id?: string
-          library_set_id?: string
-          added_at?: string
+          insert_set_name?: string | null
+          name?: string
           notes?: string | null
+          parent_set_id?: string | null
+          product_line?: string
+          set_type?: Database["public"]["Enums"]["set_type"]
+          sport?: string
+          updated_at?: string
+          year?: number
         }
         Relationships: [
           {
-            foreignKeyName: "user_sets_library_set_id_fkey"
+            foreignKeyName: "sets_parent_set_id_fkey"
+            columns: ["parent_set_id"]
+            isOneToOne: false
+            referencedRelation: "library_sets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_lines: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      set_shares: {
+        Row: {
+          created_at: string
+          id: string
+          library_set_id: string
+          token: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          library_set_id: string
+          token?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          library_set_id?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "set_shares_library_set_id_fkey"
             columns: ["library_set_id"]
             isOneToOne: false
             referencedRelation: "library_sets"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       user_card_status: {
         Row: {
-          id: string
-          user_id: string
-          library_checklist_item_id: string
-          status: Database["public"]["Enums"]["card_status"]
-          serial_owned: string | null
-          notes: string | null
           created_at: string
+          id: string
+          library_checklist_item_id: string
+          notes: string | null
+          serial_owned: string | null
+          status: Database["public"]["Enums"]["card_status"]
           updated_at: string
+          user_id: string
         }
         Insert: {
-          id?: string
-          user_id: string
-          library_checklist_item_id: string
-          status?: Database["public"]["Enums"]["card_status"]
-          serial_owned?: string | null
-          notes?: string | null
           created_at?: string
+          id?: string
+          library_checklist_item_id: string
+          notes?: string | null
+          serial_owned?: string | null
+          status?: Database["public"]["Enums"]["card_status"]
           updated_at?: string
+          user_id: string
         }
         Update: {
-          id?: string
-          user_id?: string
-          library_checklist_item_id?: string
-          status?: Database["public"]["Enums"]["card_status"]
-          serial_owned?: string | null
-          notes?: string | null
           created_at?: string
+          id?: string
+          library_checklist_item_id?: string
+          notes?: string | null
+          serial_owned?: string | null
+          status?: Database["public"]["Enums"]["card_status"]
           updated_at?: string
+          user_id?: string
         }
         Relationships: [
           {
@@ -222,118 +335,135 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "library_checklist_items"
             referencedColumns: ["id"]
-          }
+          },
         ]
-      }
-      brands: {
-        Row: {
-          id: string
-          name: string
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          name: string
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          name?: string
-          created_at?: string
-        }
-        Relationships: []
-      }
-      product_lines: {
-        Row: {
-          id: string
-          name: string
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          name: string
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          name?: string
-          created_at?: string
-        }
-        Relationships: []
-      }
-      insert_sets: {
-        Row: {
-          id: string
-          name: string
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          name: string
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          name?: string
-          created_at?: string
-        }
-        Relationships: []
-      }
-      user_collections: {
-        Row: {
-          id: string
-          user_id: string | null
-          name: string
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          user_id?: string | null
-          name: string
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          user_id?: string | null
-          name?: string
-          created_at?: string
-        }
-        Relationships: []
       }
       user_collection_sets: {
         Row: {
+          created_at: string
           id: string
           library_set_id: string
           user_collection_id: string
-          created_at: string
         }
         Insert: {
+          created_at?: string
           id?: string
           library_set_id: string
           user_collection_id: string
-          created_at?: string
         }
         Update: {
+          created_at?: string
           id?: string
           library_set_id?: string
           user_collection_id?: string
-          created_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "user_collection_sets_library_set_id_fkey"
+            foreignKeyName: "set_collections_collection_id_fkey"
+            columns: ["user_collection_id"]
+            isOneToOne: false
+            referencedRelation: "user_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "set_collections_set_id_fkey"
             columns: ["library_set_id"]
             isOneToOne: false
             referencedRelation: "library_sets"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      user_collections: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      user_profiles: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string | null
+          id: string
+          is_admin: boolean
+          needs_share_token: string
+          subscription_status: string | null
+          subscription_tier: string | null
+          trial_ends_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name?: string | null
+          id: string
+          is_admin?: boolean
+          needs_share_token?: string
+          subscription_status?: string | null
+          subscription_tier?: string | null
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string | null
+          id?: string
+          is_admin?: boolean
+          needs_share_token?: string
+          subscription_status?: string | null
+          subscription_tier?: string | null
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_sets: {
+        Row: {
+          added_at: string
+          id: string
+          library_set_id: string
+          notes: string | null
+          user_id: string
+        }
+        Insert: {
+          added_at?: string
+          id?: string
+          library_set_id: string
+          notes?: string | null
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          id?: string
+          library_set_id?: string
+          notes?: string | null
+          user_id?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "user_collection_sets_user_collection_id_fkey"
-            columns: ["user_collection_id"]
+            foreignKeyName: "user_sets_library_set_id_fkey"
+            columns: ["library_set_id"]
             isOneToOne: false
-            referencedRelation: "user_collections"
+            referencedRelation: "library_sets"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
     }
@@ -341,11 +471,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_admin: { Args: never; Returns: boolean }
     }
     Enums: {
-      set_type: "base" | "insert" | "rainbow" | "multi_year_insert"
       card_status: "need" | "pending" | "owned"
+      set_type: "base" | "insert" | "rainbow" | "multi_year_insert"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -353,93 +483,131 @@ export type Database = {
   }
 }
 
-type PublicSchema = Database[Extract<keyof Database, "public">]
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<
-  PublicTableNameOrOptions extends
-    | keyof (PublicSchema["Tables"] & PublicSchema["Views"])
-    | { schema: keyof Database },
-  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
-    ? keyof (Database[PublicTableNameOrOptions["schema"]]["Tables"] &
-        Database[PublicTableNameOrOptions["schema"]]["Views"])
-    : never = never
-> = PublicTableNameOrOptions extends { schema: keyof Database }
-  ? (Database[PublicTableNameOrOptions["schema"]]["Tables"] &
-      Database[PublicTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R
     }
     ? R
     : never
-  : PublicTableNameOrOptions extends keyof (PublicSchema["Tables"] &
-      PublicSchema["Views"])
-  ? (PublicSchema["Tables"] &
-      PublicSchema["Views"])[PublicTableNameOrOptions] extends {
-      Row: infer R
-    }
-    ? R
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
     : never
-  : never
 
 export type TablesInsert<
-  PublicTableNameOrOptions extends
-    | keyof PublicSchema["Tables"]
-    | { schema: keyof Database },
-  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
-    ? keyof Database[PublicTableNameOrOptions["schema"]]["Tables"]
-    : never = never
-> = PublicTableNameOrOptions extends { schema: keyof Database }
-  ? Database[PublicTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I
     }
     ? I
     : never
-  : PublicTableNameOrOptions extends keyof PublicSchema["Tables"]
-  ? PublicSchema["Tables"][PublicTableNameOrOptions] extends {
-      Insert: infer I
-    }
-    ? I
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
     : never
-  : never
 
 export type TablesUpdate<
-  PublicTableNameOrOptions extends
-    | keyof PublicSchema["Tables"]
-    | { schema: keyof Database },
-  TableName extends PublicTableNameOrOptions extends { schema: keyof Database }
-    ? keyof Database[PublicTableNameOrOptions["schema"]]["Tables"]
-    : never = never
-> = PublicTableNameOrOptions extends { schema: keyof Database }
-  ? Database[PublicTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U
     }
     ? U
     : never
-  : PublicTableNameOrOptions extends keyof PublicSchema["Tables"]
-  ? PublicSchema["Tables"][PublicTableNameOrOptions] extends {
-      Update: infer U
-    }
-    ? U
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
     : never
-  : never
 
 export type Enums<
-  PublicEnumNameOrOptions extends
-    | keyof PublicSchema["Enums"]
-    | { schema: keyof Database },
-  EnumName extends PublicEnumNameOrOptions extends { schema: keyof Database }
-    ? keyof Database[PublicEnumNameOrOptions["schema"]]["Enums"]
-    : never = never
-> = PublicEnumNameOrOptions extends { schema: keyof Database }
-  ? Database[PublicEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : PublicEnumNameOrOptions extends keyof PublicSchema["Enums"]
-  ? PublicSchema["Enums"][PublicEnumNameOrOptions]
-  : never
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
-      set_type: ["base", "insert", "rainbow", "multi_year_insert"] as const,
-      card_status: ["need", "pending", "owned"] as const,
+      card_status: ["need", "pending", "owned"],
+      set_type: ["base", "insert", "rainbow", "multi_year_insert"],
     },
   },
-} as const;
+} as const
