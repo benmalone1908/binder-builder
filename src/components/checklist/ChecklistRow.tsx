@@ -1,0 +1,241 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Image, Pencil } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import type { ChecklistItem } from "@/lib/checklist";
+import type { CardStatus } from "@/lib/status";
+import { StatusButtons } from "./StatusButtons";
+
+export type RowVariant = "card" | "parallel";
+type EditableField = "card_number" | "player_name" | "team";
+
+export interface ChecklistRowProps {
+  item: ChecklistItem;
+  variant: RowVariant;
+  isAdmin: boolean;
+  readOnly?: boolean;
+  selected: boolean;
+  onSelectChange(id: string, selected: boolean, shiftKey: boolean): void;
+  onStatusChange(id: string, next: CardStatus): void;
+  onFieldChange?(id: string, field: EditableField, value: string): void;
+  onEdit?(item: ChecklistItem): void;
+  onSerialClick?(item: ChecklistItem): void;
+  showYear?: boolean;
+  leaving?: boolean;
+  highlighted?: boolean;
+  dragHandle?: ReactNode;
+}
+
+function imageSearchUrl(item: ChecklistItem): string {
+  const parts = [item.year, item.player_name, item.parallel, `#${item.card_number}`, "baseball card"];
+  const query = parts.filter(Boolean).join(" ");
+  return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`;
+}
+
+export function ChecklistRow({
+  item,
+  variant,
+  isAdmin,
+  readOnly,
+  selected,
+  onSelectChange,
+  onStatusChange,
+  onFieldChange,
+  onEdit,
+  onSerialClick,
+  showYear,
+  leaving,
+  highlighted,
+  dragHandle,
+}: ChecklistRowProps) {
+  const [editingField, setEditingField] = useState<EditableField | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Radix reports checked state only, so the modifier comes from the click that caused it.
+  const shiftRef = useRef(false);
+  const canEdit = isAdmin && !readOnly;
+
+  useEffect(() => {
+    if (editingField) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editingField]);
+
+  function startEditing(field: EditableField) {
+    setEditingField(field);
+    setEditValue(item[field] ?? "");
+  }
+
+  async function commitEdit() {
+    if (!editingField) return;
+    const field = editingField;
+    const trimmed = editValue.trim();
+    if (trimmed === (item[field] ?? "")) {
+      setEditingField(null);
+      return;
+    }
+    const { error } = await supabase
+      .from("library_checklist_items")
+      .update({ [field]: trimmed || null })
+      .eq("id", item.id);
+    if (error) {
+      toast.error("Failed to save");
+      return;
+    }
+    onFieldChange?.(item.id, field, trimmed);
+    setEditingField(null);
+    toast.success("Updated");
+  }
+
+  function renderField(field: EditableField, display: string, className: string) {
+    if (!canEdit) return <span className={className}>{display}</span>;
+    if (editingField === field) {
+      return (
+        <Input
+          ref={inputRef}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={commitEdit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitEdit();
+            if (e.key === "Escape") setEditingField(null);
+          }}
+          className="h-7 px-1.5 text-sm"
+        />
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => startEditing(field)}
+        className={cn(className, "text-left hover:text-foreground")}
+      >
+        {display}
+      </button>
+    );
+  }
+
+  const serialText = item.parallel_print_run
+    ? `/ ${item.parallel_print_run}${item.serial_owned ? ` · #${item.serial_owned}` : ""}`
+    : null;
+  const serialClass = cn(
+    "font-mono text-xs whitespace-nowrap",
+    item.serial_owned ? "text-accent-foreground" : "text-muted-foreground",
+  );
+  const serialCell = (
+    <TableCell className="py-1 px-2">
+      {serialText &&
+        (!readOnly && onSerialClick ? (
+          <button type="button" onClick={() => onSerialClick(item)} className={serialClass}>
+            {serialText}
+          </button>
+        ) : (
+          <span className={serialClass}>{serialText}</span>
+        ))}
+    </TableCell>
+  );
+
+  return (
+    <TableRow
+      className={cn(
+        "group border-b border-border/40 hover:bg-muted/40",
+        selected && "bg-accent/30",
+        highlighted && "bg-accent/10 ring-1 ring-accent",
+        leaving && "opacity-0 transition-opacity duration-500",
+      )}
+    >
+      {variant === "parallel" && <TableCell className="w-6 py-1 px-2">{dragHandle}</TableCell>}
+
+      {variant === "card" && !readOnly && (
+        <TableCell className="w-8 py-1 px-2">
+          <Checkbox
+            checked={selected}
+            aria-label={`Select ${item.player_name}`}
+            onPointerDown={(e) => {
+              shiftRef.current = e.shiftKey;
+            }}
+            onClick={(e) => {
+              shiftRef.current = e.shiftKey;
+            }}
+            onCheckedChange={(checked) => onSelectChange(item.id, !!checked, shiftRef.current)}
+            className="h-4 w-4"
+          />
+        </TableCell>
+      )}
+      {variant === "card" && readOnly && <TableCell className="w-8 py-1 px-2" />}
+
+      {showYear && (
+        <TableCell className="py-1 px-2">
+          <span className="text-xs text-muted-foreground">{item.year ?? "—"}</span>
+        </TableCell>
+      )}
+
+      {variant === "card" ? (
+        <>
+          <TableCell className="py-1 px-2">
+            {renderField("card_number", item.card_number, "text-xs font-medium text-muted-foreground whitespace-nowrap")}
+          </TableCell>
+          <TableCell className="py-1 px-2">
+            <div className="flex flex-col">
+              {renderField("player_name", item.player_name, "text-sm font-medium")}
+              {(item.team || canEdit) &&
+                renderField("team", item.team || "—", "text-xs text-muted-foreground")}
+            </div>
+          </TableCell>
+          {serialCell}
+        </>
+      ) : (
+        <>
+          <TableCell className="py-1 px-2">
+            <span className="text-sm font-medium">{item.parallel || "Base"}</span>
+          </TableCell>
+          {serialCell}
+        </>
+      )}
+
+      <TableCell className="py-1 px-2">
+        {!readOnly && (
+          <StatusButtons
+            value={item.status}
+            size="sm"
+            onChange={(next) => onStatusChange(item.id, next)}
+          />
+        )}
+      </TableCell>
+
+      <TableCell className="py-1 px-2 text-right">
+        {!readOnly && (
+          <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            <a
+              href={imageSearchUrl(item)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Search images"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+            >
+              <Image className="h-3.5 w-3.5" />
+            </a>
+            {isAdmin && onEdit && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Edit card"
+                onClick={() => onEdit(item)}
+                className="h-7 w-7 p-0"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
