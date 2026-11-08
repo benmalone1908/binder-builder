@@ -28,9 +28,15 @@ const BUILDER_OPS = [
 export function createSupabaseMock() {
   const calls: MockCall[] = [];
   let result: MockResult = { data: null, error: null };
+  const tableResults = new Map<string, MockResult>();
 
   const resolveWith = (next: MockResult): void => {
     result = { data: null, error: null, ...next };
+  };
+
+  // Per-table result; tables without one fall back to the global resolveWith result.
+  const resolveFor = (table: string, next: MockResult): void => {
+    tableResults.set(table, { data: null, error: null, ...next });
   };
 
   const client = {
@@ -40,7 +46,7 @@ export function createSupabaseMock() {
         then: (
           onFulfilled: (value: MockResult) => unknown,
           onRejected?: (reason: unknown) => unknown,
-        ) => Promise.resolve(result).then(onFulfilled, onRejected),
+        ) => Promise.resolve(tableResults.get(table) ?? result).then(onFulfilled, onRejected),
       };
       for (const op of BUILDER_OPS) {
         builder[op] = vi.fn((...args: unknown[]) => {
@@ -52,5 +58,5 @@ export function createSupabaseMock() {
     }),
   };
 
-  return { client, resolveWith, calls };
+  return { client, resolveWith, resolveFor, calls };
 }

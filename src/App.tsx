@@ -2,6 +2,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { MySetsProvider } from "@/contexts/MySetsContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import SetsIndex from "./pages/SetsIndex";
@@ -20,6 +21,7 @@ const App = () => (
     <Toaster />
     <BrowserRouter>
       <AuthProvider>
+        <MySetsProvider>
         <Routes>
           {/* Public routes */}
           <Route path="/login" element={<Login />} />
@@ -80,6 +82,7 @@ const App = () => (
           />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </MySetsProvider>
       </AuthProvider>
     </BrowserRouter>
   </TooltipProvider>
