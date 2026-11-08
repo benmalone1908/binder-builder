@@ -6,7 +6,13 @@ const mock = await vi.hoisted(async () => {
 });
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mock.client }));
 
-import { createCollection, deleteCollection, renameCollection, setSetCollections } from "./collections";
+import {
+  addSetToCollection,
+  createCollection,
+  deleteCollection,
+  removeSetFromCollection,
+  renameCollection,
+} from "./collections";
 
 describe("collections data layer", () => {
   beforeEach(() => {
@@ -53,23 +59,35 @@ describe("collections data layer", () => {
     ]);
   });
 
-  it("setSetCollections deletes only joins in the user's collections, then inserts", async () => {
-    mock.resolveFor("user_collections", { data: [{ id: "c1" }, { id: "c2" }] });
-    const result = await setSetCollections("u1", "s1", ["c2"]);
+  it("addSetToCollection inserts one join row", async () => {
+    const result = await addSetToCollection("s1", "c2");
     expect(result.error).toBeNull();
-
-    const del = mock.calls.find((c) => c.table === "user_collection_sets" && c.op === "delete")!;
-    const inCall = mock.calls.find((c) => c.table === "user_collection_sets" && c.op === "in");
-    expect(inCall?.args).toEqual(["user_collection_id", ["c1", "c2"]]);
-    const insert = mock.calls.find((c) => c.table === "user_collection_sets" && c.op === "insert")!;
-    expect(insert.args).toEqual([[{ library_set_id: "s1", user_collection_id: "c2" }]]);
-    expect(mock.calls.indexOf(del)).toBeLessThan(mock.calls.indexOf(insert));
+    expect(mock.calls).toEqual([
+      {
+        table: "user_collection_sets",
+        op: "insert",
+        args: [{ library_set_id: "s1", user_collection_id: "c2" }],
+      },
+    ]);
   });
 
-  it("setSetCollections skips the insert when no collections are chosen", async () => {
-    mock.resolveFor("user_collections", { data: [{ id: "c1" }] });
-    await setSetCollections("u1", "s1", []);
-    expect(mock.calls.some((c) => c.op === "insert")).toBe(false);
-    expect(mock.calls.some((c) => c.op === "delete")).toBe(true);
+  it("addSetToCollection treats an existing membership as success", async () => {
+    mock.resolveWith({ error: { code: "23505", message: "duplicate key" } });
+    expect((await addSetToCollection("s1", "c2")).error).toBeNull();
+  });
+
+  it("removeSetFromCollection deletes the one join matching both ids", async () => {
+    const result = await removeSetFromCollection("s1", "c2");
+    expect(result.error).toBeNull();
+    expect(mock.calls.map((c) => [c.table, c.op, c.args])).toEqual([
+      ["user_collection_sets", "delete", []],
+      ["user_collection_sets", "eq", ["library_set_id", "s1"]],
+      ["user_collection_sets", "eq", ["user_collection_id", "c2"]],
+    ]);
+  });
+
+  it("removeSetFromCollection surfaces errors", async () => {
+    mock.resolveWith({ error: { message: "boom" } });
+    expect((await removeSetFromCollection("s1", "c2")).error?.message).toBe("boom");
   });
 });

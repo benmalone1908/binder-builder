@@ -32,32 +32,22 @@ export async function deleteCollection(id: string): Promise<WriteResult> {
   return { error: toError(error) };
 }
 
-export async function setSetCollections(
-  userId: string,
-  librarySetId: string,
-  collectionIds: string[],
-): Promise<WriteResult> {
-  const { data: mine, error: listError } = await supabase
-    .from("user_collections")
-    .select("id")
-    .eq("user_id", userId);
-  if (listError) return { error: toError(listError) };
-
-  // Scoped to the user's own collections so other users' joins on the shared set survive.
-  const myIds = (mine ?? []).map((c) => c.id);
-  if (myIds.length > 0) {
-    const { error: deleteError } = await supabase
-      .from("user_collection_sets")
-      .delete()
-      .eq("library_set_id", librarySetId)
-      .in("user_collection_id", myIds);
-    if (deleteError) return { error: toError(deleteError) };
-  }
-
-  const allowed = collectionIds.filter((id) => myIds.includes(id));
-  if (allowed.length === 0) return { error: null };
+// Single-row writes, so two quick toggles can't rebuild the membership list from stale state.
+// Ownership is enforced by the join table's RLS, which checks the collection's user_id.
+export async function addSetToCollection(librarySetId: string, collectionId: string): Promise<WriteResult> {
   const { error } = await supabase
     .from("user_collection_sets")
-    .insert(allowed.map((id) => ({ library_set_id: librarySetId, user_collection_id: id })));
+    .insert({ library_set_id: librarySetId, user_collection_id: collectionId });
+  // Already a member (e.g. a second tab added it) is the state the user asked for.
+  if (error?.code === UNIQUE_VIOLATION) return { error: null };
+  return { error: toError(error) };
+}
+
+export async function removeSetFromCollection(librarySetId: string, collectionId: string): Promise<WriteResult> {
+  const { error } = await supabase
+    .from("user_collection_sets")
+    .delete()
+    .eq("library_set_id", librarySetId)
+    .eq("user_collection_id", collectionId);
   return { error: toError(error) };
 }

@@ -23,10 +23,11 @@ const sets = [
 const mySets = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/contexts/MySetsContext", () => ({ useMySets: () => mySets.value }));
 
-const collectionsApi = vi.hoisted(() => ({ setSetCollections: vi.fn() }));
+const collectionsApi = vi.hoisted(() => ({ addSetToCollection: vi.fn(), removeSetFromCollection: vi.fn() }));
 vi.mock("@/data/collections", async (orig) => ({
   ...(await orig<typeof import("@/data/collections")>()),
-  setSetCollections: collectionsApi.setSetCollections,
+  addSetToCollection: collectionsApi.addSetToCollection,
+  removeSetFromCollection: collectionsApi.removeSetFromCollection,
 }));
 
 import { SetListPane } from "./SetListPane";
@@ -113,25 +114,38 @@ describe("SetListPane", () => {
     expect(screen.getByRole("button", { name: "New collection…" })).toBeInTheDocument();
   });
 
-  it("toggling a collection in the row menu saves the new id list and reloads", async () => {
+  it("two quick collection toggles make two single-row writes and patch joins locally", async () => {
     const reload = vi.fn();
-    collectionsApi.setSetCollections.mockResolvedValue({ error: null });
+    let joins = [{ library_set_id: "s2", user_collection_id: "c1" }];
+    const applyJoins = vi.fn((patch: (j: typeof joins) => typeof joins) => {
+      joins = patch(joins);
+    });
+    collectionsApi.addSetToCollection.mockResolvedValue({ error: null });
+    collectionsApi.removeSetFromCollection.mockResolvedValue({ error: null });
     mySets.value = {
       ...mySets.value,
       collections: [
         { id: "c1", name: "Favorites" },
         { id: "c2", name: "Rookies" },
       ],
-      joins: [{ library_set_id: "s2", user_collection_id: "c1" }],
+      joins,
       reload,
+      applyJoins,
     };
     renderPane();
     await userEvent.click(screen.getByRole("button", { name: "Actions for Bowman" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Add to collection/ }));
     expect(await screen.findByRole("menuitemcheckbox", { name: "Favorites" })).toBeChecked();
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Rookies" }));
-    expect(collectionsApi.setSetCollections).toHaveBeenCalledWith("u1", "s2", ["c1", "c2"]);
-    await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Favorites" }));
+
+    expect(collectionsApi.addSetToCollection).toHaveBeenCalledTimes(1);
+    expect(collectionsApi.addSetToCollection).toHaveBeenCalledWith("s2", "c2");
+    expect(collectionsApi.removeSetFromCollection).toHaveBeenCalledTimes(1);
+    expect(collectionsApi.removeSetFromCollection).toHaveBeenCalledWith("s2", "c1");
+    expect(applyJoins).toHaveBeenCalledTimes(2);
+    expect(joins).toEqual([{ library_set_id: "s2", user_collection_id: "c2" }]);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("collection grouping shows a stats header and an Uncollected group", () => {

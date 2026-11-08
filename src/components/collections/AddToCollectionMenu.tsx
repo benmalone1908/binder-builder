@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMySets } from "@/contexts/MySetsContext";
-import { setSetCollections } from "@/data/collections";
+import { addSetToCollection, removeSetFromCollection } from "@/data/collections";
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
@@ -19,20 +20,26 @@ interface AddToCollectionMenuProps {
 
 export function AddToCollectionMenu({ setId, onNewCollection }: AddToCollectionMenuProps) {
   const { user } = useAuth();
-  const { collections, joins, reload } = useMySets();
+  const { collections, joins, applyJoins } = useMySets();
+  const [saving, setSaving] = useState(false);
   const memberOf = new Set(joins.filter((j) => j.library_set_id === setId).map((j) => j.user_collection_id));
 
   async function toggle(collectionId: string, checked: boolean) {
-    if (!user) return;
-    const next = new Set(memberOf);
-    if (checked) next.add(collectionId);
-    else next.delete(collectionId);
-    const { error } = await setSetCollections(user.id, setId, [...next]);
+    if (!user || saving) return;
+    setSaving(true);
+    const { error } = checked
+      ? await addSetToCollection(setId, collectionId)
+      : await removeSetFromCollection(setId, collectionId);
+    setSaving(false);
     if (error) {
       toast.error("Couldn't update collections: " + error.message);
       return;
     }
-    await reload();
+    // Patched locally: a full reload takes seconds, and later toggles must see this one.
+    applyJoins((prev) => {
+      const rest = prev.filter((j) => !(j.library_set_id === setId && j.user_collection_id === collectionId));
+      return checked ? [...rest, { library_set_id: setId, user_collection_id: collectionId }] : rest;
+    });
   }
 
   return (
@@ -43,6 +50,7 @@ export function AddToCollectionMenu({ setId, onNewCollection }: AddToCollectionM
           <DropdownMenuCheckboxItem
             key={c.id}
             checked={memberOf.has(c.id)}
+            disabled={saving}
             // Keep the menu open so several collections can be toggled in a row.
             onSelect={(e) => e.preventDefault()}
             onCheckedChange={(checked) => void toggle(c.id, checked === true)}

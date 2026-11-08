@@ -5,7 +5,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import type { CardStatus } from "@/lib/status";
 import type { LiteItem, MySet, SetStats, UserStatus } from "@/lib/types";
 
-type CollectionJoin = { library_set_id: string; user_collection_id: string };
+export type CollectionJoin = { library_set_id: string; user_collection_id: string };
 
 interface MySetsContextType {
   sets: MySet[];
@@ -18,6 +18,7 @@ interface MySetsContextType {
   loading: boolean;
   reload(): Promise<void>;
   applyStatus(itemIds: string[], status: CardStatus, serialOwned?: string | null): void;
+  applyJoins(patch: (joins: CollectionJoin[]) => CollectionJoin[]): void;
 }
 
 const MySetsContext = createContext<MySetsContextType | undefined>(undefined);
@@ -166,6 +167,10 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const applyJoins = useCallback((patch: (joins: CollectionJoin[]) => CollectionJoin[]) => {
+    setJoins(patch);
+  }, []);
+
   const setsById = useMemo(() => new Map(sets.map((s) => [s.id, s])), [sets]);
 
   const statsMap = useMemo(() => {
@@ -186,8 +191,8 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
   }, [sets, items, statusMap]);
 
   const value = useMemo(
-    () => ({ sets, setsById, items, statusMap, statsMap, collections, joins, loading, reload, applyStatus }),
-    [sets, setsById, items, statusMap, statsMap, collections, joins, loading, reload, applyStatus],
+    () => ({ sets, setsById, items, statusMap, statsMap, collections, joins, loading, reload, applyStatus, applyJoins }),
+    [sets, setsById, items, statusMap, statsMap, collections, joins, loading, reload, applyStatus, applyJoins],
   );
 
   return <MySetsContext.Provider value={value}>{children}</MySetsContext.Provider>;
