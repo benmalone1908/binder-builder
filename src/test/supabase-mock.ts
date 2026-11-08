@@ -22,6 +22,7 @@ const BUILDER_OPS = [
   "order",
   "range",
   "single",
+  "maybeSingle",
 ] as const;
 
 export function createSupabaseMock() {

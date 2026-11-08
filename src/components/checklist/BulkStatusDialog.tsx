@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { setCardStatuses } from "@/data/card-status";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
@@ -93,15 +93,7 @@ export function BulkStatusDialog({
 
     setUpdating(true);
 
-    const upsertData = toUpdate.map((id) => ({
-      user_id: user.id,
-      library_checklist_item_id: id,
-      status: targetStatus,
-    }));
-
-    const { error } = await supabase
-      .from("user_card_status")
-      .upsert(upsertData, { onConflict: "user_id,library_checklist_item_id" });
+    const { error } = await setCardStatuses(user.id, toUpdate, targetStatus);
 
     if (error) {
       toast.error("Failed to update: " + error.message);

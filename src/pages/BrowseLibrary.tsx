@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Plus, Check, Search, ImageOff, LayoutGrid, List } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { addSetToMySets } from "@/data/user-sets";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import { SPORTS, SPORT_LABELS } from "@/lib/sports";
@@ -123,18 +124,13 @@ export default function BrowseLibrary() {
     if (!user) return;
     setAdding(librarySetId);
 
-    const { error } = await supabase.from("user_sets").insert({
-      user_id: user.id,
-      library_set_id: librarySetId,
-    });
+    const { error, alreadyAdded } = await addSetToMySets(user.id, librarySetId);
 
-    if (error) {
-      if (error.code === "23505") {
-        toast.info("Set already in your collection");
-      } else {
-        toast.error("Failed to add set");
-        console.error(error);
-      }
+    if (alreadyAdded) {
+      toast.info("Set already in your collection");
+    } else if (error) {
+      toast.error("Failed to add set");
+      console.error(error);
     } else {
       setUserSetIds((prev) => new Set([...prev, librarySetId]));
       toast.success("Set added to your collection!");

@@ -11,13 +11,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 interface AddParallelDialogProps {
   open: boolean;
@@ -32,8 +25,6 @@ interface AddParallelDialogProps {
 interface FormData {
   parallel: string;
   parallel_print_run: string;
-  serial_owned: string;
-  status: string;
 }
 
 export function AddParallelDialog({
@@ -45,16 +36,12 @@ export function AddParallelDialog({
   team,
   onSuccess,
 }: AddParallelDialogProps) {
-  const { register, handleSubmit, reset, setValue, watch } = useForm<FormData>({
+  const { register, handleSubmit, reset } = useForm<FormData>({
     defaultValues: {
       parallel: "",
       parallel_print_run: "",
-      serial_owned: "",
-      status: "need",
     },
   });
-
-  const status = watch("status");
 
   async function onSubmit(data: FormData) {
     const { error } = await supabase
@@ -67,8 +54,6 @@ export function AddParallelDialog({
         year: null,
         parallel: data.parallel.trim() || null,
         parallel_print_run: data.parallel_print_run.trim() || null,
-        serial_owned: data.serial_owned.trim() || null,
-        status: data.status as "need" | "pending" | "owned",
       });
 
     if (error) {
@@ -97,29 +82,12 @@ export function AddParallelDialog({
               <Label>Parallel *</Label>
               <Input {...register("parallel", { required: true })} placeholder="e.g. Gold, Refractor" />
             </div>
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select value={status} onValueChange={(v) => setValue("status", v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="need">Need</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="owned">Have</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Print Run</Label>
               <Input {...register("parallel_print_run")} placeholder='e.g. "50" for /50' />
-            </div>
-            <div className="space-y-2">
-              <Label>Serial # Owned</Label>
-              <Input {...register("serial_owned")} placeholder='e.g. "17" for 17/50' />
             </div>
           </div>
 

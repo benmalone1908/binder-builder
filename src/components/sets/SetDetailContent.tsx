@@ -35,6 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SetFormDialog } from "@/components/sets/SetFormDialog";
+import { setCardStatuses } from "@/data/card-status";
 import { NotesDialog } from "@/components/sets/NotesDialog";
 import { ImportChecklistDialog } from "@/components/checklist/ImportChecklistDialog";
 import { EditChecklistItemDialog } from "@/components/checklist/EditChecklistItemDialog";
@@ -93,6 +94,7 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
 
   const [editSetOpen, setEditSetOpen] = useState(false);
   const [notesDialogOpen, setNotesDialogOpen] = useState(false);
+  const [userSet, setUserSet] = useState<Tables<"user_sets"> | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [addCardOpen, setAddCardOpen] = useState(false);
   const [addParallelOpen, setAddParallelOpen] = useState(false);
@@ -120,9 +122,17 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
     if (!setId) return;
     setLoading(true);
 
-    const [setResult, itemsResult] = await Promise.all([
+    const [setResult, itemsResult, userSetResult] = await Promise.all([
       supabase.from("library_sets").select("*").eq("id", setId).single(),
       supabase.from("library_checklist_items").select("*").eq("library_set_id", setId),
+      user
+        ? supabase
+            .from("user_sets")
+            .select("*")
+            .eq("user_id", user.id)
+            .eq("library_set_id", setId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
 
     if (setResult.error) {
@@ -149,6 +159,7 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
     const mergedItems = mergeUserStatus(libraryItems, userStatuses);
 
     setSet(setResult.data);
+    setUserSet(userSetResult.data);
     setItems(mergedItems);
     setSelectedIds(new Set());
     setLoading(false);
@@ -351,16 +362,7 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
     const ids = Array.from(selectedIds);
     if (ids.length === 0 || !user) return;
 
-    // Upsert user_card_status for each selected card
-    const upsertData = ids.map((id) => ({
-      user_id: user.id,
-      library_checklist_item_id: id,
-      status: newStatus,
-    }));
-
-    const { error } = await supabase
-      .from("user_card_status")
-      .upsert(upsertData, { onConflict: "user_id,library_checklist_item_id" });
+    const { error } = await setCardStatuses(user.id, ids, newStatus);
 
     if (error) {
       toast.error("Failed to update: " + error.message);
@@ -522,7 +524,7 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
             >
               <FileText className="h-3.5 w-3.5" />
               <span className="underline decoration-dotted underline-offset-2">
-                {set.notes ? "View notes" : "Add notes"}
+                {userSet?.notes ? "View notes" : "Add notes"}
               </span>
             </button>
           )}
@@ -866,9 +868,10 @@ export function SetDetailContent({ setId, isCompact = false, onClose }: SetDetai
       <NotesDialog
         open={notesDialogOpen}
         onOpenChange={setNotesDialogOpen}
-        setId={set.id}
+        userId={user?.id ?? null}
+        librarySetId={set.id}
         setName={set.name}
-        initialNotes={set.notes}
+        initialNotes={userSet?.notes ?? null}
         onSuccess={loadData}
       />
 

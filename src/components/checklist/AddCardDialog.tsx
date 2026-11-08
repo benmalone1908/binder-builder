@@ -10,13 +10,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 interface AddCardDialogProps {
   open: boolean;
@@ -31,7 +24,6 @@ interface FormData {
   player_name: string;
   team: string;
   year: string;
-  status: string;
 }
 
 export function AddCardDialog({
@@ -41,17 +33,14 @@ export function AddCardDialog({
   isMultiYear,
   onSuccess,
 }: AddCardDialogProps) {
-  const { register, handleSubmit, reset, setValue, watch } = useForm<FormData>({
+  const { register, handleSubmit, reset } = useForm<FormData>({
     defaultValues: {
       card_number: "",
       player_name: "",
       team: "",
       year: "",
-      status: "need",
     },
   });
-
-  const status = watch("status");
 
   async function onSubmit(data: FormData) {
     const { error } = await supabase
@@ -65,8 +54,6 @@ export function AddCardDialog({
         year: data.year ? parseInt(data.year, 10) : null,
         parallel: null,
         parallel_print_run: null,
-        serial_owned: null,
-        status: data.status as "need" | "pending" | "owned",
       });
 
     if (error) {
@@ -98,19 +85,6 @@ export function AddCardDialog({
                 <Input {...register("year")} type="number" placeholder="e.g. 2024" />
               </div>
             )}
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select value={status} onValueChange={(v) => setValue("status", v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="need">Need</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="owned">Have</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
 
           <div className="space-y-2">

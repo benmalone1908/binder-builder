@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { setCardStatus, setSerialOwned } from "@/data/card-status";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import {
@@ -42,17 +42,7 @@ export function SerialNumberDialog({
     e.preventDefault();
     if (!user) return;
 
-    const { error } = await supabase
-      .from("user_card_status")
-      .upsert(
-        {
-          user_id: user.id,
-          library_checklist_item_id: itemId,
-          status: "owned",
-          serial_owned: serialNumber.trim() || null,
-        },
-        { onConflict: "user_id,library_checklist_item_id" }
-      );
+    const { error } = await setSerialOwned(user.id, itemId, serialNumber.trim() || null);
 
     if (error) {
       toast.error("Failed to update: " + error.message);
@@ -67,16 +57,7 @@ export function SerialNumberDialog({
   function handleSkip() {
     if (!user) return;
     // Mark as owned without serial number
-    supabase
-      .from("user_card_status")
-      .upsert(
-        {
-          user_id: user.id,
-          library_checklist_item_id: itemId,
-          status: "owned",
-        },
-        { onConflict: "user_id,library_checklist_item_id" }
-      )
+    setCardStatus(user.id, itemId, "owned")
       .then(({ error }) => {
         if (error) {
           toast.error("Failed to update: " + error.message);

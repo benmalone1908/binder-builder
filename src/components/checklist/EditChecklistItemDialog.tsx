@@ -12,13 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 type ChecklistItem = Tables<"library_checklist_items">;
 
@@ -37,8 +30,6 @@ interface FormData {
   subset_name: string;
   parallel: string;
   parallel_print_run: string;
-  serial_owned: string;
-  status: string;
   year: string;
 }
 
@@ -49,9 +40,7 @@ export function EditChecklistItemDialog({
   isMultiYear,
   onSuccess,
 }: EditChecklistItemDialogProps) {
-  const { register, handleSubmit, reset, setValue, watch } = useForm<FormData>();
-
-  const status = watch("status");
+  const { register, handleSubmit, reset } = useForm<FormData>();
 
   useEffect(() => {
     if (item) {
@@ -62,8 +51,6 @@ export function EditChecklistItemDialog({
         subset_name: item.subset_name || "",
         parallel: item.parallel || "",
         parallel_print_run: item.parallel_print_run || "",
-        serial_owned: item.serial_owned || "",
-        status: item.status,
         year: item.year ? String(item.year) : "",
       });
     }
@@ -81,8 +68,6 @@ export function EditChecklistItemDialog({
         subset_name: data.subset_name || null,
         parallel: data.parallel || null,
         parallel_print_run: data.parallel_print_run || null,
-        serial_owned: data.serial_owned || null,
-        status: data.status as "need" | "pending" | "owned",
         year: data.year ? parseInt(data.year, 10) : null,
       })
       .eq("id", item.id);
@@ -115,19 +100,6 @@ export function EditChecklistItemDialog({
                 <Input {...register("year")} type="number" placeholder="e.g. 2024" />
               </div>
             )}
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select value={status} onValueChange={(v) => setValue("status", v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="need">Need</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="owned">Have</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
 
           <div className="space-y-2">
@@ -155,10 +127,6 @@ export function EditChecklistItemDialog({
             <div className="space-y-2">
               <Label>Print Run</Label>
               <Input {...register("parallel_print_run")} placeholder='e.g. "50" for /50' />
-            </div>
-            <div className="space-y-2">
-              <Label>Serial # Owned</Label>
-              <Input {...register("serial_owned")} placeholder='e.g. "17" for 17/50' />
             </div>
           </div>
 

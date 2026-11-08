@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useState, useEffect } from "react";
+import { updateMySetNotes } from "@/data/user-sets";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -14,7 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 interface NotesDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  setId: string;
+  userId: string | null;
+  librarySetId: string;
   setName: string;
   initialNotes: string | null;
   onSuccess: () => void;
@@ -23,7 +24,8 @@ interface NotesDialogProps {
 export function NotesDialog({
   open,
   onOpenChange,
-  setId,
+  userId,
+  librarySetId,
   setName,
   initialNotes,
   onSuccess,
@@ -31,13 +33,16 @@ export function NotesDialog({
   const [notes, setNotes] = useState(initialNotes || "");
   const [saving, setSaving] = useState(false);
 
+  // Re-sync when reopened: the dialog stays mounted, so initial state would go stale after a reload of the set.
+  useEffect(() => {
+    if (open) setNotes(initialNotes || "");
+  }, [open, initialNotes]);
+
   async function handleSave() {
+    if (!userId) return;
     setSaving(true);
 
-    const { error } = await supabase
-      .from("library_sets")
-      .update({ notes: notes.trim() || null })
-      .eq("id", setId);
+    const { error } = await updateMySetNotes(userId, librarySetId, notes.trim() || null);
 
     if (error) {
       toast.error("Failed to save notes");

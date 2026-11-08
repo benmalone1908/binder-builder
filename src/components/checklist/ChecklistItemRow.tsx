@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { STATUS_LABELS, statusLabel } from "@/lib/status";
+import { setCardStatus } from "@/data/card-status";
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
@@ -87,16 +88,7 @@ export function ChecklistItemRow({
       return;
     }
 
-    const { error } = await supabase
-      .from("user_card_status")
-      .upsert(
-        {
-          user_id: user.id,
-          library_checklist_item_id: item.id,
-          status: newStatus,
-        },
-        { onConflict: "user_id,library_checklist_item_id" }
-      );
+    const { error } = await setCardStatus(user.id, item.id, newStatus);
 
     if (error) {
       toast.error("Failed to update status");

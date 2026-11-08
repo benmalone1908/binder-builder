@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { addSetToMySets } from "@/data/user-sets";
 import { toast } from "sonner";
 import { setFormSchema, type SetFormValues } from "@/lib/schemas";
 import { SPORT_LABELS } from "@/lib/sports";
@@ -46,6 +48,7 @@ interface SetFormDialogProps {
 }
 
 export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDialogProps) {
+  const { user } = useAuth();
   const isEditing = !!set;
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
 
@@ -106,6 +109,7 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
   const isMultiYear = form.watch("set_type") === "multi_year_insert";
 
   async function onSubmit(values: SetFormValues) {
+    if (!user) return;
     let setId: string;
 
     if (isEditing) {
@@ -121,7 +125,19 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
       setId = set!.id;
 
       // Update collection associations: delete existing and insert new
-      await supabase.from("user_collection_sets").delete().eq("library_set_id", setId);
+      // Scoped to the current user's collections so other users' associations survive.
+      const { data: myCollections } = await supabase
+        .from("user_collections")
+        .select("id")
+        .eq("user_id", user.id);
+      const myCollectionIds = (myCollections ?? []).map((c) => c.id);
+      if (myCollectionIds.length > 0) {
+        await supabase
+          .from("user_collection_sets")
+          .delete()
+          .eq("library_set_id", setId)
+          .in("user_collection_id", myCollectionIds);
+      }
       toast.success("Set updated");
     } else {
       const { data, error } = await supabase
@@ -135,7 +151,12 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
         return;
       }
       setId = data.id;
-      toast.success("Set created");
+      const { error: addError } = await addSetToMySets(user.id, setId);
+      if (addError) {
+        toast.error("Set created, but adding it to My Sets failed: " + addError.message);
+      } else {
+        toast.success("Set created");
+      }
     }
 
     // Insert collection associations
