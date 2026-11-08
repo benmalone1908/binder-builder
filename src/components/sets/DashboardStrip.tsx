@@ -129,7 +129,12 @@ export function DashboardStrip({
       </div>
 
       <Dialog open={openTile !== null} onOpenChange={(open) => !open && close()}>
-        <DialogContent aria-describedby={undefined} className="max-h-[80vh] overflow-y-auto sm:max-w-md">
+        {/* Shrink-to-fit so long card labels widen the modal instead of being clipped;
+            the viewport cap makes text wrap rather than scroll sideways. */}
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-h-[80vh] w-auto min-w-[20rem] max-w-[min(90vw,72rem)] overflow-y-auto"
+        >
           <DialogHeader>
             <DialogTitle>{openTile ? TITLES[openTile] : ""}</DialogTitle>
           </DialogHeader>
@@ -153,8 +158,8 @@ export function DashboardStrip({
                 {recentCards.map(({ item, set, status, updatedAt }) => (
                   <li key={item.id}>
                     <button type="button" className={ROW} onClick={() => pickCard(set.id, item.id)}>
-                      <span className="truncate">{cardLabel(item, set)}</span>
-                      <span className="flex shrink-0 items-center gap-2">
+                      <span>{cardLabel(item, set)}</span>
+                      <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
                         <span className="text-xs text-muted-foreground">
                           {new Date(updatedAt).toLocaleDateString()}
                         </span>
@@ -181,8 +186,8 @@ export function DashboardStrip({
                 {recentSets.map((set) => (
                   <li key={set.id}>
                     <button type="button" className={ROW} onClick={() => pickSet(set.id)}>
-                      <span className="truncate">{setLabel(set)}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span>{setLabel(set)}</span>
+                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                         {new Date(set.added_at).toLocaleDateString()}
                       </span>
                     </button>
@@ -201,8 +206,8 @@ export function DashboardStrip({
                   return (
                     <li key={set.id}>
                       <button type="button" className={ROW} onClick={() => pickSet(set.id)}>
-                        <span className="truncate">{setLabel(set)}</span>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        <span>{setLabel(set)}</span>
+                        <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                           {s ? `${s.owned}/${s.total} · ${s.percentage}%` : ""}
                         </span>
                       </button>
