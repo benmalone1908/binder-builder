@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { setCardStatus } from "@/data/card-status";
 import type { Tables } from "@/integrations/supabase/types";
 import {
   Dialog,
@@ -41,6 +43,7 @@ export function GlobalSearchModal({
   collectionId,
   collectionName,
 }: GlobalSearchModalProps) {
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [results, setResults] = useState<GroupedResults[]>([]);
   const [loading, setLoading] = useState(false);
@@ -102,7 +105,7 @@ export function GlobalSearchModal({
     // Group results by set
     const grouped = new Map<string, GroupedResults>();
 
-    items?.forEach((item: any) => {
+    items?.forEach((item) => {
       const setId = item.library_set_id;
       if (!grouped.has(setId)) {
         grouped.set(setId, {
@@ -126,10 +129,11 @@ export function GlobalSearchModal({
     cardId: string,
     newStatus: "need" | "pending" | "owned"
   ) {
-    const { error } = await supabase
-      .from("library_checklist_items")
-      .update({ status: newStatus })
-      .eq("id", cardId);
+    if (!user) {
+      toast.error("Sign in to update card status");
+      return;
+    }
+    const { error } = await setCardStatus(user.id, cardId, newStatus);
 
     if (error) {
       toast.error("Failed to update status");

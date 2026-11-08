@@ -126,19 +126,32 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
 
       // Update collection associations: delete existing and insert new
       // Scoped to the current user's collections so other users' associations survive.
-      const { data: myCollections } = await supabase
+      toast.success("Set updated");
+      const { data: myCollections, error: collectionsError } = await supabase
         .from("user_collections")
         .select("id")
         .eq("user_id", user.id);
+      if (collectionsError) {
+        // The set itself is saved; stop before a partial sync can leave duplicates.
+        toast.error("Failed to update collections: " + collectionsError.message);
+        onOpenChange(false);
+        onSuccess();
+        return;
+      }
       const myCollectionIds = (myCollections ?? []).map((c) => c.id);
       if (myCollectionIds.length > 0) {
-        await supabase
+        const { error: deleteError } = await supabase
           .from("user_collection_sets")
           .delete()
           .eq("library_set_id", setId)
           .in("user_collection_id", myCollectionIds);
+        if (deleteError) {
+          toast.error("Failed to update collections: " + deleteError.message);
+          onOpenChange(false);
+          onSuccess();
+          return;
+        }
       }
-      toast.success("Set updated");
     } else {
       const { data, error } = await supabase
         .from("library_sets")
@@ -165,7 +178,12 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
         library_set_id: setId,
         user_collection_id: collectionId,
       }));
-      await supabase.from("user_collection_sets").insert(associations);
+      const { error: insertError } = await supabase
+        .from("user_collection_sets")
+        .insert(associations);
+      if (insertError) {
+        toast.error("Failed to update collections: " + insertError.message);
+      }
     }
 
     onOpenChange(false);
