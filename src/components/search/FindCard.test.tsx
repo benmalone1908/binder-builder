@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -48,10 +48,16 @@ const setup = () =>
   );
 
 describe("FindCard", () => {
+  beforeEach(() => navigate.mockClear());
+
   it("shows a Cards group when typing a player prefix", async () => {
     const user = userEvent.setup();
     setup();
-    await user.type(screen.getByPlaceholderText(PLACEHOLDER), "hol");
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+    await user.type(input, "hol");
+    // Guards against the popover stealing focus mid-typing.
+    expect(input).toHaveValue("hol");
+    expect(input).toHaveFocus();
     expect(await screen.findByText("Cards")).toBeInTheDocument();
     expect(screen.getByText(/#7 Jordan Holliday/)).toBeInTheDocument();
     expect(screen.getByText("Need")).toBeInTheDocument();
@@ -65,6 +71,15 @@ describe("FindCard", () => {
     await user.click(await screen.findByText(/#7 Jordan Holliday/));
     expect(navigate).toHaveBeenCalledWith("/sets/s1?card=i1");
     expect(input).toHaveValue("");
+  });
+
+  it("keeps results open when clicking back into the input", async () => {
+    const user = userEvent.setup();
+    setup();
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+    await user.type(input, "hol");
+    await user.click(input);
+    expect(screen.getByText("Cards")).toBeInTheDocument();
   });
 
   it("lists matching sets with percentage and navigates on click", async () => {

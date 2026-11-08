@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -12,6 +12,7 @@ export function FindCard() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [dismissed, setDismissed] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const active = query.trim().length >= 2;
   const open = active && !dismissed;
@@ -31,6 +32,7 @@ export function FindCard() {
     <Popover open={open} onOpenChange={(o) => setDismissed(!o)}>
       <PopoverAnchor asChild>
         <Input
+          ref={inputRef}
           type="search"
           value={query}
           placeholder="Find a card across all my sets…"
@@ -47,6 +49,10 @@ export function FindCard() {
         className="w-[28rem] max-w-[90vw] p-1"
         // Keep focus in the input so typing continues while results are shown.
         onOpenAutoFocus={(e) => e.preventDefault()}
+        // Radix treats the anchor as "outside"; clicking back into the box must not close the results.
+        onInteractOutside={(e) => {
+          if (e.target instanceof Node && inputRef.current?.contains(e.target)) e.preventDefault();
+        }}
       >
         {cards.length === 0 && matchedSets.length === 0 && (
           <p className="px-3 py-2 text-sm text-muted-foreground">No matches</p>
