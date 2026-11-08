@@ -30,6 +30,7 @@ const librarySets = [
 
 describe("useLibrarySets", () => {
   beforeEach(() => {
+    mock.calls.length = 0;
     mock.resolveFor("library_sets", { data: librarySets });
     mock.resolveFor("library_checklist_items", {
       data: [
@@ -46,6 +47,48 @@ describe("useLibrarySets", () => {
     expect(result.current.sets.map((s) => s.id).sort()).toEqual(["base", "bk", "ins"]);
     expect(result.current.cardCounts.get("base")).toBe(2);
     expect(result.current.cardCounts.get("ins")).toBe(1);
+  });
+
+  it("counts only listed sets, without filtering the count query by set id", async () => {
+    mock.resolveFor("library_checklist_items", {
+      data: [
+        { library_set_id: "base" },
+        { library_set_id: "rb" },
+      ],
+    });
+    const { result } = renderHook(() => useLibrarySets());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.cardCounts.get("base")).toBe(1);
+    expect(result.current.cardCounts.has("rb")).toBe(false);
+    expect(mock.calls.some((c) => c.table === "library_checklist_items" && c.op === "in")).toBe(false);
+  });
+
+  it("reports failed counts instead of showing partial ones", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mock.resolveFor("library_checklist_items", { data: null, error: { message: "boom" } });
+    const { result } = renderHook(() => useLibrarySets());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.countsFailed).toBe(true);
+    expect(result.current.cardCounts.size).toBe(0);
+    expect(result.current.sets).toHaveLength(3);
+
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <LibraryListPane
+          sets={result.current.sets}
+          cardCounts={result.current.cardCounts}
+          countsFailed
+          loading={false}
+          selectedId={null}
+          onSelect={() => {}}
+          filters={DEFAULT_LIBRARY_FILTERS}
+          onFiltersChange={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByText("— cards").length).toBeGreaterThan(0);
+    expect(screen.queryByText("0 cards")).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 
   it("lists only baseball sets under the default filters", async () => {

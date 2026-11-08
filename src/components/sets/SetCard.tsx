@@ -19,9 +19,11 @@ interface SetCardProps {
   showSport: boolean;
   onOpen(id: string): void;
   footer?: ReactNode;
+  // For when the card total is unknown, so the card doesn't claim "No cards yet".
+  hideProgress?: boolean;
 }
 
-export function SetCard({ set, stats, showSport, onOpen, footer }: SetCardProps) {
+export function SetCard({ set, stats, showSport, onOpen, footer, hideProgress = false }: SetCardProps) {
   const completionPct = stats.percentage;
   const typeStyle = SET_TYPE_COLORS[set.set_type] || SET_TYPE_COLORS.base;
 
@@ -156,6 +158,7 @@ export function SetCard({ set, stats, showSport, onOpen, footer }: SetCardProps)
           </div>
 
           {/* Progress footer */}
+          {!hideProgress && (
           <div className={`
             mt-auto px-3 py-2
             bg-white/40 backdrop-blur-sm
@@ -195,6 +198,7 @@ export function SetCard({ set, stats, showSport, onOpen, footer }: SetCardProps)
               </p>
             )}
           </div>
+          )}
 
           {footer && (
             // The card itself opens the set; a control in here must not also open it.

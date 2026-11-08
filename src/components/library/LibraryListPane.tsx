@@ -12,6 +12,7 @@ interface LibraryListPaneProps {
   // The page owns the fetch so the list and the browse grid share one load.
   sets: Tables<"library_sets">[];
   cardCounts: Map<string, number>;
+  countsFailed?: boolean;
   loading: boolean;
   selectedId: string | null;
   onSelect(id: string): void;
@@ -22,6 +23,7 @@ interface LibraryListPaneProps {
 export function LibraryListPane({
   sets,
   cardCounts,
+  countsFailed = false,
   loading,
   selectedId,
   onSelect,
@@ -145,7 +147,7 @@ export function LibraryListPane({
                           <span className="block truncate text-xs text-muted-foreground">{set.insert_set_name}</span>
                         )}
                         <span className="block text-xs text-muted-foreground">
-                          {count} {count === 1 ? "card" : "cards"}
+                          {countsFailed ? "— cards" : `${count} ${count === 1 ? "card" : "cards"}`}
                         </span>
                       </span>
                       {inMySets.has(set.id) && (

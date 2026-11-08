@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import type { Tables } from "@/integrations/supabase/types";
 import type { ChecklistItem } from "@/lib/checklist";
+import { STATUS_LABELS } from "@/lib/status";
 import { makeSet } from "@/test/fixtures";
 
 const mock = await vi.hoisted(async () => {
@@ -25,6 +26,16 @@ vi.mock("@/data/user-sets", () => ({ addSetToMySets: addSet }));
 
 const toastFn = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toastFn }));
+
+// Stand-in whose Save fires onSuccess, the path a real edit takes after the row is written.
+vi.mock("@/components/sets/SetFormDialog", () => ({
+  SetFormDialog: ({ open, onSuccess }: { open: boolean; onSuccess(): void }) =>
+    open ? (
+      <button type="button" onClick={onSuccess}>
+        Save set
+      </button>
+    ) : null,
+}));
 
 const checklist = vi.hoisted(() => ({
   set: {
@@ -75,10 +86,10 @@ vi.mock("@/hooks/useChecklist", () => ({
 
 import { LibrarySetDetail } from "./LibrarySetDetail";
 
-function renderDetail() {
+function renderDetail(onLibraryChanged?: () => void) {
   render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <LibrarySetDetail setId="s1" />
+      <LibrarySetDetail setId="s1" onLibraryChanged={onLibraryChanged} />
     </MemoryRouter>,
   );
 }
@@ -95,7 +106,7 @@ describe("LibrarySetDetail", () => {
   it("shows the checklist with no status buttons, checkboxes, or Notes", () => {
     renderDetail();
     expect(screen.getByText("Mike Trout")).toBeInTheDocument();
-    for (const name of ["Need", "Pending", "Have"]) {
+    for (const name of Object.values(STATUS_LABELS)) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
@@ -127,5 +138,14 @@ describe("LibrarySetDetail", () => {
     auth.isAdmin = true;
     renderDetail();
     expect(screen.getByRole("button", { name: /Edit set/ })).toBeInTheDocument();
+  });
+
+  it("tells the page the library changed after an admin edits the set", async () => {
+    auth.isAdmin = true;
+    const onLibraryChanged = vi.fn();
+    renderDetail(onLibraryChanged);
+    await userEvent.click(screen.getByRole("button", { name: /Edit set/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save set" }));
+    await waitFor(() => expect(onLibraryChanged).toHaveBeenCalledTimes(1));
   });
 });

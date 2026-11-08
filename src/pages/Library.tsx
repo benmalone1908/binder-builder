@@ -38,7 +38,7 @@ export default function Library() {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
   const { sets: mySets } = useMySets();
-  const { sets, cardCounts, loading, reload } = useLibrarySets();
+  const { sets, cardCounts, countsFailed, loading, reload } = useLibrarySets();
   const { add, addingId } = useAddToMySets();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_LIBRARY_FILTERS);
@@ -58,7 +58,7 @@ export default function Library() {
 
   let body;
   if (selectedId) {
-    body = <LibrarySetDetail key={selectedId} setId={selectedId} />;
+    body = <LibrarySetDetail key={selectedId} setId={selectedId} onLibraryChanged={() => void reload()} />;
   } else if (loading && sets.length === 0) {
     body = <p className="text-muted-foreground">Loading library...</p>;
   } else {
@@ -66,6 +66,7 @@ export default function Library() {
       <LibraryBrowse
         sets={filtered}
         cardCounts={cardCounts}
+        countsFailed={countsFailed}
         onOpen={openSet}
         onAdd={(setId) => void add(setId)}
         inMySets={inMySets}
@@ -83,6 +84,7 @@ export default function Library() {
           <LibraryListPane
             sets={sets}
             cardCounts={cardCounts}
+            countsFailed={countsFailed}
             loading={loading}
             selectedId={selectedId}
             onSelect={openSet}

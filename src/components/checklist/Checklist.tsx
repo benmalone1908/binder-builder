@@ -51,6 +51,8 @@ export interface ChecklistProps {
   highlightItemId?: string | null;
   headerActions?: ReactNode;
   showNotes?: boolean;
+  // Lets a page holding its own copy of library data (the Library list) refresh after an admin edit.
+  onLibraryChanged?: () => void;
 }
 
 const LEAVE_MS = 500;
@@ -63,6 +65,7 @@ export function Checklist({
   highlightItemId,
   headerActions,
   showNotes = true,
+  onLibraryChanged,
 }: ChecklistProps) {
   const { user, isAdmin } = useAuth();
   const { reload: reloadMySets } = useMySets();
@@ -259,7 +262,8 @@ export function Checklist({
   const afterLibraryChange = useCallback(async () => {
     await reload();
     void reloadMySets();
-  }, [reload, reloadMySets]);
+    onLibraryChanged?.();
+  }, [reload, reloadMySets, onLibraryChanged]);
 
   async function handleDeleteSelected() {
     const ids = Array.from(selectedIds);

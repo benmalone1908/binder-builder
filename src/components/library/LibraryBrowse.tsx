@@ -7,13 +7,22 @@ import { SetCard } from "@/components/sets/SetCard";
 interface LibraryBrowseProps {
   sets: Tables<"library_sets">[];
   cardCounts: Map<string, number>;
+  countsFailed?: boolean;
   onOpen(id: string): void;
   onAdd(id: string): void;
   inMySets: Set<string>;
   addingId?: string | null;
 }
 
-export function LibraryBrowse({ sets, cardCounts, onOpen, onAdd, inMySets, addingId }: LibraryBrowseProps) {
+export function LibraryBrowse({
+  sets,
+  cardCounts,
+  countsFailed = false,
+  onOpen,
+  onAdd,
+  inMySets,
+  addingId,
+}: LibraryBrowseProps) {
   if (sets.length === 0) {
     return (
       <div className="rounded-lg border bg-muted/20 py-12 text-center">
@@ -32,8 +41,11 @@ export function LibraryBrowse({ sets, cardCounts, onOpen, onAdd, inMySets, addin
           stats={{ total: cardCounts.get(set.id) ?? 0, owned: 0, pending: 0, percentage: 0 }}
           showSport={false}
           onOpen={onOpen}
+          hideProgress={countsFailed}
           footer={
-            inMySets.has(set.id) ? (
+            <>
+              {countsFailed && <span className="mr-auto text-xs text-muted-foreground">— cards</span>}
+              {inMySets.has(set.id) ? (
               <Badge variant="outline" className="border-green-300 bg-green-50 text-xs text-green-700">
                 <Check className="mr-1 h-3 w-3" />
                 In my sets
@@ -49,7 +61,8 @@ export function LibraryBrowse({ sets, cardCounts, onOpen, onAdd, inMySets, addin
                 <Plus className="mr-1 h-3 w-3" />
                 {addingId === set.id ? "Adding..." : "Add"}
               </Button>
-            )
+              )}
+            </>
           }
         />
       ))}

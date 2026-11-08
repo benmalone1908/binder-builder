@@ -7,9 +7,10 @@ import { Checklist } from "@/components/checklist/Checklist";
 
 interface LibrarySetDetailProps {
   setId: string;
+  onLibraryChanged?: () => void;
 }
 
-export function LibrarySetDetail({ setId }: LibrarySetDetailProps) {
+export function LibrarySetDetail({ setId, onLibraryChanged }: LibrarySetDetailProps) {
   const { sets } = useMySets();
   const { add, addingId } = useAddToMySets();
   const inMySets = sets.some((s) => s.id === setId);
@@ -29,5 +30,13 @@ export function LibrarySetDetail({ setId }: LibrarySetDetailProps) {
   );
 
   // No Notes: notes live on the user's copy of the set, which may not exist yet.
-  return <Checklist setId={setId} readOnly showNotes={false} headerActions={headerActions} />;
+  return (
+    <Checklist
+      setId={setId}
+      readOnly
+      showNotes={false}
+      headerActions={headerActions}
+      onLibraryChanged={onLibraryChanged}
+    />
+  );
 }
