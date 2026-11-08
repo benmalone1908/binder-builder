@@ -4,7 +4,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { MySetsProvider } from "@/contexts/MySetsContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { AppShell } from "@/components/layout/AppShell";
 import SetsIndex from "./pages/SetsIndex";
 import SetDetail from "./pages/SetDetail";
 import CardSearch from "./pages/CardSearch";
@@ -34,9 +34,9 @@ const App = () => (
             path="/"
             element={
               <ProtectedRoute>
-                <DashboardLayout>
+                <AppShell>
                   <SetsIndex />
-                </DashboardLayout>
+                </AppShell>
               </ProtectedRoute>
             }
           />
@@ -44,9 +44,9 @@ const App = () => (
             path="/sets/:id"
             element={
               <ProtectedRoute>
-                <DashboardLayout>
+                <AppShell>
                   <SetDetail />
-                </DashboardLayout>
+                </AppShell>
               </ProtectedRoute>
             }
           />
@@ -54,9 +54,9 @@ const App = () => (
             path="/library"
             element={
               <ProtectedRoute>
-                <DashboardLayout>
+                <AppShell>
                   <BrowseLibrary />
-                </DashboardLayout>
+                </AppShell>
               </ProtectedRoute>
             }
           />
@@ -64,9 +64,9 @@ const App = () => (
             path="/search"
             element={
               <ProtectedRoute>
-                <DashboardLayout>
+                <AppShell>
                   <CardSearch />
-                </DashboardLayout>
+                </AppShell>
               </ProtectedRoute>
             }
           />
@@ -74,9 +74,9 @@ const App = () => (
             path="/admin"
             element={
               <ProtectedRoute adminOnly>
-                <DashboardLayout>
+                <AppShell>
                   <Admin />
-                </DashboardLayout>
+                </AppShell>
               </ProtectedRoute>
             }
           />

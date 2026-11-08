@@ -23,7 +23,7 @@ npm run lint         # ESLint
 src/
   components/
     ui/              # shadcn/ui base components
-    layout/          # DashboardLayout
+    layout/          # AppShell
     sets/            # SetFormDialog, DeleteSetDialog, SetCard
     checklist/       # ImportChecklistDialog, ChecklistItemRow, ChecklistToolbar, EditChecklistItemDialog
   pages/             # SetsIndex, SetDetail, NotFound
