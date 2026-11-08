@@ -1,0 +1,148 @@
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { useMySets } from "@/contexts/MySetsContext";
+import { filterSets, groupSetsByCollection, groupSetsByYear, type GroupBy } from "@/lib/set-grouping";
+import type { MySet } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { SetFormDialog } from "@/components/sets/SetFormDialog";
+import { CoverImageDialog } from "@/components/sets/CoverImageDialog";
+import { RemoveSetDialog } from "@/components/sets/RemoveSetDialog";
+import { DeleteLibrarySetDialog } from "@/components/sets/DeleteLibrarySetDialog";
+import { SetListRow, type SetRowAction } from "@/components/sets/SetListRow";
+
+interface SetListPaneProps {
+  selectedId: string | null;
+  onSelect(id: string): void;
+  groupBy: GroupBy;
+  onGroupByChange(g: GroupBy): void;
+}
+
+const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
+  { value: "year", label: "Year" },
+  { value: "collection", label: "Collection" },
+];
+
+export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: SetListPaneProps) {
+  const { isAdmin } = useAuth();
+  const { sets, statsMap, collections, joins, loading, reload } = useMySets();
+  const navigate = useNavigate();
+  const [search, setSearch] = useState("");
+  const [dialog, setDialog] = useState<{ action: SetRowAction; set: MySet } | null>(null);
+
+  const hasCollections = collections.length > 0;
+  // A stale "collection" choice falls back once the last collection is gone.
+  const effectiveGroupBy: GroupBy = hasCollections ? groupBy : "year";
+
+  const groups = useMemo(() => {
+    const visible = filterSets(sets, statsMap, { search, sport: "all", completion: "all" });
+    return effectiveGroupBy === "collection"
+      ? groupSetsByCollection(visible, collections, joins)
+      : groupSetsByYear(visible);
+  }, [sets, statsMap, search, effectiveGroupBy, collections, joins]);
+
+  function closeDialog(open: boolean) {
+    if (!open) setDialog(null);
+  }
+
+  function handleGone(setId: string) {
+    void reload();
+    if (setId === selectedId) navigate("/");
+  }
+
+  return (
+    <div className="space-y-3 px-2 pb-4">
+      {hasCollections && (
+        <div className="flex rounded-md border bg-muted p-0.5" role="group" aria-label="Group sets by">
+          {GROUP_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={effectiveGroupBy === opt.value}
+              onClick={() => onGroupByChange(opt.value)}
+              className={cn(
+                "flex-1 rounded px-2 py-1 text-xs font-medium transition-colors",
+                effectiveGroupBy === opt.value
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <Input
+        placeholder="Filter sets"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="h-8"
+      />
+
+      {loading && sets.length === 0 ? (
+        <p className="px-2 text-sm text-muted-foreground">Loading...</p>
+      ) : sets.length === 0 ? (
+        <p className="px-2 text-sm text-muted-foreground">
+          No sets yet.{" "}
+          <Link to="/library" className="underline underline-offset-2 hover:text-foreground">
+            Browse Library
+          </Link>
+        </p>
+      ) : groups.length === 0 ? (
+        <p className="px-2 text-sm text-muted-foreground">No sets match.</p>
+      ) : (
+        groups.map((group) => (
+          <section key={group.key}>
+            <h3 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {group.label}
+            </h3>
+            <div className="space-y-0.5">
+              {group.sets.map((set) => (
+                <SetListRow
+                  key={set.id}
+                  set={set}
+                  stats={statsMap.get(set.id)}
+                  selected={set.id === selectedId}
+                  isAdmin={isAdmin}
+                  onSelect={onSelect}
+                  onAction={(action, s) => setDialog({ action, set: s })}
+                />
+              ))}
+            </div>
+          </section>
+        ))
+      )}
+
+      <RemoveSetDialog
+        open={dialog?.action === "remove"}
+        onOpenChange={closeDialog}
+        set={dialog?.action === "remove" ? dialog.set : null}
+        onRemoved={handleGone}
+      />
+      {isAdmin && (
+        <>
+          <SetFormDialog
+            open={dialog?.action === "edit"}
+            onOpenChange={closeDialog}
+            set={dialog?.action === "edit" ? dialog.set : null}
+            onSuccess={() => void reload()}
+          />
+          <CoverImageDialog
+            open={dialog?.action === "cover"}
+            onOpenChange={closeDialog}
+            set={dialog?.action === "cover" ? dialog.set : null}
+            onSuccess={() => void reload()}
+          />
+          <DeleteLibrarySetDialog
+            open={dialog?.action === "delete"}
+            onOpenChange={closeDialog}
+            set={dialog?.action === "delete" ? dialog.set : null}
+            onDeleted={handleGone}
+          />
+        </>
+      )}
+    </div>
+  );
+}

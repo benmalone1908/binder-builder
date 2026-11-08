@@ -80,6 +80,22 @@ describe("AppShell", () => {
     expect(banner.className).toContain("bg-amber-50");
   });
 
+  it("pads and scrolls main by default; fullBleed hands both to the page", () => {
+    const { unmount } = renderShell();
+    expect(screen.getByRole("main").className).toContain("overflow-auto");
+    expect(screen.getByRole("main").className).toContain("p-6");
+    unmount();
+    render(
+      <MemoryRouter>
+        <AppShell fullBleed>
+          <p>panes</p>
+        </AppShell>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("main").className).toContain("overflow-hidden");
+    expect(screen.getByRole("main").className).not.toContain("p-6");
+  });
+
   it("shows no banner for non-trial users", () => {
     renderShell();
     expect(screen.queryByText(/free trial/i)).not.toBeInTheDocument();

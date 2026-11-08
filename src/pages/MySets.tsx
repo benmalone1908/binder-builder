@@ -1,0 +1,77 @@
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useMySets } from "@/contexts/MySetsContext";
+import type { GroupBy } from "@/lib/set-grouping";
+import { TwoPane } from "@/components/layout/TwoPane";
+import { SetListPane } from "@/components/sets/SetListPane";
+import { SetDetailContent } from "@/components/sets/SetDetailContent";
+import { SetNotInCollection } from "@/components/sets/SetNotInCollection";
+
+const COLLAPSED_KEY = "bindered.setPaneCollapsed";
+
+// Storage can throw in private windows or with site data blocked; the pane just starts expanded.
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(value: boolean) {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, String(value));
+  } catch {
+    // Not persisting is acceptable; the toggle still works for this session.
+  }
+}
+
+export default function MySets() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { setsById, loading, reload } = useMySets();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [groupBy, setGroupBy] = useState<GroupBy>("year");
+
+  const selectedId = id ?? null;
+
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    writeCollapsed(next);
+  }
+
+  let right;
+  if (!selectedId) {
+    right = <p className="text-muted-foreground">Select a set</p>;
+  } else if (setsById.has(selectedId)) {
+    right = <SetDetailContent key={selectedId} setId={selectedId} isCompact={false} />;
+  } else if (loading) {
+    // Until My Sets has loaded, an absent id doesn't mean the set isn't the user's.
+    right = <p className="text-muted-foreground">Loading...</p>;
+  } else {
+    right = (
+      <SetNotInCollection
+        setId={selectedId}
+        onAdded={() => void reload()}
+        onMissing={() => navigate("/", { replace: true })}
+      />
+    );
+  }
+
+  return (
+    <TwoPane
+      collapsed={collapsed}
+      onToggleCollapsed={toggleCollapsed}
+      left={
+        <SetListPane
+          selectedId={selectedId}
+          onSelect={(setId) => navigate(`/sets/${setId}`)}
+          groupBy={groupBy}
+          onGroupByChange={setGroupBy}
+        />
+      }
+      right={right}
+    />
+  );
+}

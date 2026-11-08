@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 interface AppShellProps {
   children: ReactNode;
   headerSlot?: ReactNode;
+  // Pages that manage their own panes and scrolling opt out of main's padding and scroll.
+  fullBleed?: boolean;
 }
 
 const navLinkClass = (isActive: boolean) =>
@@ -18,7 +20,7 @@ const navLinkClass = (isActive: boolean) =>
       : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
   );
 
-export function AppShell({ children, headerSlot }: AppShellProps) {
+export function AppShell({ children, headerSlot, fullBleed = false }: AppShellProps) {
   const { isAdmin, profile, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -89,8 +91,10 @@ export function AppShell({ children, headerSlot }: AppShellProps) {
               : `Your free trial expires in ${trialDaysRemaining} days.`}
         </div>
       )}
-      {/* Existing pages are plain stacked content that rely on main for scroll and padding. */}
-      <main className="flex-1 min-h-0 overflow-auto p-6">{children}</main>
+      {/* Stacked-content pages rely on main for scroll and padding; full-bleed pages fill it exactly. */}
+      <main className={cn("flex-1 min-h-0", fullBleed ? "overflow-hidden" : "overflow-auto p-6")}>
+        {children}
+      </main>
     </div>
   );
 }

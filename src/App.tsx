@@ -5,8 +5,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { MySetsProvider } from "@/contexts/MySetsContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
-import SetsIndex from "./pages/SetsIndex";
-import SetDetail from "./pages/SetDetail";
+import MySets from "./pages/MySets";
 import CardSearch from "./pages/CardSearch";
 import BrowseLibrary from "./pages/BrowseLibrary";
 import Admin from "./pages/Admin";
@@ -34,8 +33,8 @@ const App = () => (
             path="/"
             element={
               <ProtectedRoute>
-                <AppShell>
-                  <SetsIndex />
+                <AppShell fullBleed>
+                  <MySets />
                 </AppShell>
               </ProtectedRoute>
             }
@@ -44,8 +43,8 @@ const App = () => (
             path="/sets/:id"
             element={
               <ProtectedRoute>
-                <AppShell>
-                  <SetDetail />
+                <AppShell fullBleed>
+                  <MySets />
                 </AppShell>
               </ProtectedRoute>
             }
