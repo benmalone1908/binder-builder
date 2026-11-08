@@ -35,9 +35,9 @@ src/
     auth/, shared/   # ProtectedRoute; ComboboxWithCreate, CoverImageInput
   pages/             # MySets, Library, Admin, Login, SignUp, ForgotPassword, SubscriptionRequired, NotFound
   contexts/          # AuthContext, MySetsContext
-  data/              # all Supabase writes (user-sets, card-status, collections, library-sets)
+  data/              # user-data writes (+ library set create/update): user-sets, card-status, collections, library-sets
   hooks/             # useChecklist, useLibrarySets, useAddToMySets
-  lib/               # status, set-types, checklist, set-grouping, search, dashboard, types, schemas,
+  lib/               # status, set-types, checklist, set-grouping, search, dashboard, library-filters, types, schemas,
                      # checklist-parser, csv-export, sports, utils
   integrations/
     supabase/        # client.ts, types.ts
@@ -45,9 +45,10 @@ src/
 ```
 
 ## Database
-Two tables: `sets` and `checklist_items` with CASCADE delete.
-Migration in `supabase/migrations/20260207000000_initial_schema.sql`.
-RLS enabled with public read/write policies (no auth for MVP).
+Library tables (`library_sets`, `library_checklist_items`) are a shared catalog: readable by all, writable by admins via RLS.
+User tables (`user_sets`, `user_card_status`, `user_collections`, `user_collection_sets`) hold per-user data scoped by RLS to `auth.uid()`.
+`user_profiles` carries `is_admin`, trial and subscription fields.
+Migrations in `supabase/migrations/`; `supabase/REDESIGN_PUSH.md` is the runbook for the two newest migrations.
 
 ## Key Patterns
 - Status vocabulary is Need / Pending / Have, defined in `lib/status`; never hardcode labels elsewhere
@@ -55,6 +56,6 @@ RLS enabled with public read/write policies (no auth for MVP).
 - Library-write controls (edit set, cards, import, reference data) render only for admins (`isAdmin`) and `/admin` is `adminOnly`
 - `MySetsProvider` loads the user's sets, library items and statuses once; pages read from context
 - One `Checklist` component serves every set type (base, insert, rainbow, multi-year)
-- Checklist import: paste text → parse -> preview table -> upsert
+- Checklist import: paste text → parse → preview table → upsert
 - Parser splits on LAST ` - ` to handle hyphenated player names
 - Card number sort: numeric-aware (parseInt with string fallback)
