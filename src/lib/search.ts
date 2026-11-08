@@ -8,6 +8,12 @@ export interface CardHit {
   status: CardStatus;
 }
 
+// Rainbow rows share a card number and player, and multi-year rows a set, so parallel and year tell them apart.
+export function cardLabel(item: LiteItem, set: MySet): string {
+  const parallel = item.parallel ? ` · ${item.parallel}` : "";
+  return `#${item.card_number} ${item.player_name}${parallel} · ${set.name} ${item.year ?? set.year}`;
+}
+
 function tokenize(query: string): string[] {
   return query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 }
@@ -55,7 +61,7 @@ export function searchCards(
   ranked.sort(
     (a, b) =>
       a.tier - b.tier ||
-      b.hit.set.year - a.hit.set.year ||
+      (b.hit.item.year ?? b.hit.set.year) - (a.hit.item.year ?? a.hit.set.year) ||
       compareCardNumbers(a.hit.item.card_number, b.hit.item.card_number),
   );
   return ranked.slice(0, limit).map((r) => r.hit);

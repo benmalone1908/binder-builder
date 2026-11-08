@@ -123,6 +123,7 @@ describe("SetOverview", () => {
       ["i1", { status: "owned", serial_owned: null, updated_at: "2026-11-01T00:00:00Z" }],
     ]);
     const { onOpenCard } = renderOverview();
+    expect(screen.getByText(new Date("2026-11-01T00:00:00Z").toLocaleDateString())).toBeInTheDocument();
     await userEvent.click(screen.getByText("#7 Mickey Mantle · Topps 2024"));
     expect(onOpenCard).toHaveBeenCalledWith("s1", "i1");
   });

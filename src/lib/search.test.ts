@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { searchCards, searchSets } from "./search";
+import { cardLabel, searchCards, searchSets } from "./search";
 import { makeSet } from "@/test/fixtures";
 import type { LiteItem, UserStatus } from "./types";
 
@@ -68,6 +68,26 @@ describe("searchCards", () => {
     ];
     const ids = searchCards(items, setsById, noStatus, "someone").map((h) => h.item.id);
     expect(ids).toEqual(["n2", "n10", "old"]);
+  });
+
+  it("breaks ties on a multi-year card's own year before the set's", () => {
+    const items = [
+      item({ id: "y2021", library_set_id: "s1", card_number: "1", year: 2021 }),
+      item({ id: "set2023", library_set_id: "s2", card_number: "1" }),
+      item({ id: "y2025", library_set_id: "s1", card_number: "1", year: 2025 }),
+    ];
+    const ids = searchCards(items, setsById, noStatus, "someone").map((h) => h.item.id);
+    expect(ids).toEqual(["y2025", "set2023", "y2021"]);
+  });
+});
+
+describe("cardLabel", () => {
+  it("includes the parallel and prefers the card's own year", () => {
+    const gold = item({ id: "a", library_set_id: "s1", card_number: "7", parallel: "Gold", year: 2021 });
+    expect(cardLabel(gold, bowman)).toBe("#7 Someone · Gold · Bowman Chrome 2021");
+    expect(cardLabel(item({ id: "b", library_set_id: "s1", card_number: "7" }), bowman)).toBe(
+      "#7 Someone · Bowman Chrome 2024",
+    );
   });
 });
 

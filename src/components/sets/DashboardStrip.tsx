@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { STATUS_CLASSES, STATUS_LABELS } from "@/lib/status";
 import type { RecentCard } from "@/lib/dashboard";
+import { cardLabel } from "@/lib/search";
 import type { MySet, SetStats } from "@/lib/types";
 
 interface DashboardStripProps {
@@ -70,17 +71,22 @@ export function DashboardStrip({
           <Empty>No cards marked yet.</Empty>
         ) : (
           <ul className="space-y-0.5">
-            {recentCards.map(({ item, set, status }) => (
+            {recentCards.map(({ item, set, status, updatedAt }) => (
               <li key={item.id}>
                 <button type="button" className={ROW} onClick={() => onOpenCard(set.id, item.id)}>
-                  <span className="truncate">{`#${item.card_number} ${item.player_name} · ${setLabel(set)}`}</span>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded border px-1.5 text-[10px] font-medium",
-                      STATUS_CLASSES[status].active,
-                    )}
-                  >
-                    {STATUS_LABELS[status]}
+                  <span className="truncate">{cardLabel(item, set)}</span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span className="text-[10px] text-muted-foreground">
+                      {new Date(updatedAt).toLocaleDateString()}
+                    </span>
+                    <span
+                      className={cn(
+                        "rounded border px-1.5 text-[10px] font-medium",
+                        STATUS_CLASSES[status].active,
+                      )}
+                    >
+                      {STATUS_LABELS[status]}
+                    </span>
                   </span>
                 </button>
               </li>

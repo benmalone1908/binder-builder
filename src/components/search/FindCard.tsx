@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { useMySets } from "@/contexts/MySetsContext";
-import { searchCards, searchSets } from "@/lib/search";
+import { cardLabel, searchCards, searchSets } from "@/lib/search";
 import { STATUS_CLASSES, STATUS_LABELS } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
@@ -67,9 +67,7 @@ export function FindCard() {
                 className="flex w-full items-center justify-between gap-2 rounded-sm px-3 py-1.5 text-left text-sm hover:bg-accent"
                 onClick={() => go(`/sets/${set.id}?card=${item.id}`)}
               >
-                <span className="truncate">
-                  #{item.card_number} {item.player_name} · {set.name} {set.year}
-                </span>
+                <span className="truncate">{cardLabel(item, set)}</span>
                 <span
                   className={cn(
                     "shrink-0 rounded border px-1.5 py-0.5 text-xs",
