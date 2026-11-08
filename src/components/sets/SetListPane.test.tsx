@@ -23,6 +23,12 @@ const sets = [
 const mySets = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/contexts/MySetsContext", () => ({ useMySets: () => mySets.value }));
 
+const collectionsApi = vi.hoisted(() => ({ setSetCollections: vi.fn() }));
+vi.mock("@/data/collections", async (orig) => ({
+  ...(await orig<typeof import("@/data/collections")>()),
+  setSetCollections: collectionsApi.setSetCollections,
+}));
+
 import { SetListPane } from "./SetListPane";
 
 function renderPane(onSelect = vi.fn()) {
@@ -80,7 +86,7 @@ describe("SetListPane", () => {
     renderPane();
     await userEvent.click(screen.getByRole("button", { name: "Actions for Bowman" }));
     expect(await screen.findByRole("menuitem", { name: "Remove from my sets" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Add to collection/ })).toHaveAttribute("data-disabled");
+    expect(screen.getByRole("menuitem", { name: /Add to collection/ })).not.toHaveAttribute("data-disabled");
     expect(screen.queryByRole("menuitem", { name: "Delete from library" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Edit set" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Change cover" })).not.toBeInTheDocument();
@@ -100,5 +106,46 @@ describe("SetListPane", () => {
     await userEvent.click(screen.getByRole("button", { name: "Actions for Bowman" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Remove from my sets" }));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Bowman");
+  });
+
+  it("shows a New collection link when the user has none", () => {
+    renderPane();
+    expect(screen.getByRole("button", { name: "New collection…" })).toBeInTheDocument();
+  });
+
+  it("toggling a collection in the row menu saves the new id list and reloads", async () => {
+    const reload = vi.fn();
+    collectionsApi.setSetCollections.mockResolvedValue({ error: null });
+    mySets.value = {
+      ...mySets.value,
+      collections: [
+        { id: "c1", name: "Favorites" },
+        { id: "c2", name: "Rookies" },
+      ],
+      joins: [{ library_set_id: "s2", user_collection_id: "c1" }],
+      reload,
+    };
+    renderPane();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Bowman" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Add to collection/ }));
+    expect(await screen.findByRole("menuitemcheckbox", { name: "Favorites" })).toBeChecked();
+    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Rookies" }));
+    expect(collectionsApi.setSetCollections).toHaveBeenCalledWith("u1", "s2", ["c1", "c2"]);
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+  });
+
+  it("collection grouping shows a stats header and an Uncollected group", () => {
+    mySets.value = {
+      ...mySets.value,
+      collections: [{ id: "c1", name: "Favorites" }],
+      joins: [{ library_set_id: "s1", user_collection_id: "c1" }],
+    };
+    render(
+      <MemoryRouter>
+        <SetListPane selectedId={null} onSelect={vi.fn()} groupBy="collection" onGroupByChange={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/50% · 5 \/ 10 · /)).toBeInTheDocument();
+    expect(screen.getByText("Uncollected")).toBeInTheDocument();
   });
 });

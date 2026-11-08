@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Settings2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMySets } from "@/contexts/MySetsContext";
-import { filterSets, groupSetsByCollection, groupSetsByYear, type GroupBy } from "@/lib/set-grouping";
+import { collectionSummary, filterSets, groupSetsByCollection, groupSetsByYear, type GroupBy } from "@/lib/set-grouping";
 import type { MySet } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { ManageCollectionsDialog } from "@/components/collections/ManageCollectionsDialog";
 import { SetFormDialog } from "@/components/sets/SetFormDialog";
 import { CoverImageDialog } from "@/components/sets/CoverImageDialog";
 import { RemoveSetDialog } from "@/components/sets/RemoveSetDialog";
@@ -29,6 +31,7 @@ export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: 
   const { sets, statsMap, collections, joins, loading, reload } = useMySets();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [manageOpen, setManageOpen] = useState(false);
   const [dialog, setDialog] = useState<{ action: SetRowAction; set: MySet } | null>(null);
 
   const hasCollections = collections.length > 0;
@@ -53,25 +56,44 @@ export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: 
 
   return (
     <div className="space-y-3 px-2 pb-4">
-      {hasCollections && (
-        <div className="flex rounded-md border bg-muted p-0.5" role="group" aria-label="Group sets by">
-          {GROUP_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              aria-pressed={effectiveGroupBy === opt.value}
-              onClick={() => onGroupByChange(opt.value)}
-              className={cn(
-                "flex-1 rounded px-2 py-1 text-xs font-medium transition-colors",
-                effectiveGroupBy === opt.value
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
+      {hasCollections ? (
+        <div className="flex items-center gap-1">
+          <div className="flex flex-1 rounded-md border bg-muted p-0.5" role="group" aria-label="Group sets by">
+            {GROUP_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={effectiveGroupBy === opt.value}
+                onClick={() => onGroupByChange(opt.value)}
+                className={cn(
+                  "flex-1 rounded px-2 py-1 text-xs font-medium transition-colors",
+                  effectiveGroupBy === opt.value
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label="Manage collections"
+            title="Manage collections"
+            onClick={() => setManageOpen(true)}
+            className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Settings2 className="h-4 w-4" />
+          </button>
         </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setManageOpen(true)}
+          className="px-2 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+        >
+          New collection…
+        </button>
       )}
 
       <Input
@@ -97,6 +119,12 @@ export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: 
           <section key={group.key}>
             <h3 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {group.label}
+              {effectiveGroupBy === "collection" && group.key !== "uncollected" && (
+                <span className="font-normal normal-case tracking-normal">
+                  {" · "}
+                  {collectionSummary(group.sets, statsMap)}
+                </span>
+              )}
             </h3>
             <div className="space-y-0.5">
               {group.sets.map((set) => (
@@ -108,6 +136,7 @@ export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: 
                   isAdmin={isAdmin}
                   onSelect={onSelect}
                   onAction={(action, s) => setDialog({ action, set: s })}
+                  onManageCollections={() => setManageOpen(true)}
                 />
               ))}
             </div>
@@ -115,6 +144,7 @@ export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: 
         ))
       )}
 
+      <ManageCollectionsDialog open={manageOpen} onOpenChange={setManageOpen} />
       <RemoveSetDialog
         open={dialog?.action === "remove"}
         onOpenChange={closeDialog}

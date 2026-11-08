@@ -1,6 +1,5 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ReferenceDataTab } from "@/components/admin/ReferenceDataTab";
-import { CollectionsTab } from "@/components/admin/CollectionsTab";
 import { UsersTab } from "@/components/admin/UsersTab";
 
 export default function Admin() {
@@ -19,7 +18,6 @@ export default function Admin() {
           <TabsTrigger value="brands">Brands</TabsTrigger>
           <TabsTrigger value="product_lines">Product Lines</TabsTrigger>
           <TabsTrigger value="insert_sets">Insert Sets</TabsTrigger>
-          <TabsTrigger value="collections">Collections</TabsTrigger>
         </TabsList>
 
         <TabsContent value="users" className="mt-6">
@@ -36,10 +34,6 @@ export default function Admin() {
 
         <TabsContent value="insert_sets" className="mt-6">
           <ReferenceDataTab table="insert_sets" title="Insert Sets" />
-        </TabsContent>
-
-        <TabsContent value="collections" className="mt-6">
-          <CollectionsTab />
         </TabsContent>
       </Tabs>
     </div>

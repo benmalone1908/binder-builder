@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,7 +35,6 @@ import {
 } from "@/components/ui/select";
 import { ComboboxWithCreate } from "@/components/shared/ComboboxWithCreate";
 import { CoverImageInput } from "@/components/shared/CoverImageInput";
-import { CollectionMultiSelect } from "@/components/shared/CollectionMultiSelect";
 import { SET_TYPE_LABELS } from "@/lib/set-types";
 
 type SetRow = Tables<"library_sets">;
@@ -50,7 +49,6 @@ interface SetFormDialogProps {
 export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDialogProps) {
   const { user } = useAuth();
   const isEditing = !!set;
-  const [collectionIds, setCollectionIds] = useState<string[]>([]);
 
   const form = useForm<SetFormValues>({
     resolver: zodResolver(setFormSchema),
@@ -80,16 +78,6 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
         cover_image_url: set.cover_image_url || "",
         notes: set.notes || "",
       });
-      // Load existing collection associations
-      supabase
-        .from("user_collection_sets")
-        .select("user_collection_id")
-        .eq("library_set_id", set.id)
-        .then(({ data }) => {
-          if (data) {
-            setCollectionIds(data.map((sc) => sc.user_collection_id));
-          }
-        });
     } else {
       form.reset({
         sport: "baseball",
@@ -102,7 +90,6 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
         cover_image_url: "",
         notes: "",
       });
-      setCollectionIds([]);
     }
   }, [set, open]);
 
@@ -110,7 +97,6 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
 
   async function onSubmit(values: SetFormValues) {
     if (!user) return;
-    let setId: string;
 
     if (isEditing) {
       const { error } = await supabase
@@ -122,36 +108,7 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
         toast.error("Failed to update set: " + error.message);
         return;
       }
-      setId = set!.id;
-
-      // Update collection associations: delete existing and insert new
-      // Scoped to the current user's collections so other users' associations survive.
       toast.success("Set updated");
-      const { data: myCollections, error: collectionsError } = await supabase
-        .from("user_collections")
-        .select("id")
-        .eq("user_id", user.id);
-      if (collectionsError) {
-        // The set itself is saved; stop before a partial sync can leave duplicates.
-        toast.error("Failed to update collections: " + collectionsError.message);
-        onOpenChange(false);
-        onSuccess();
-        return;
-      }
-      const myCollectionIds = (myCollections ?? []).map((c) => c.id);
-      if (myCollectionIds.length > 0) {
-        const { error: deleteError } = await supabase
-          .from("user_collection_sets")
-          .delete()
-          .eq("library_set_id", setId)
-          .in("user_collection_id", myCollectionIds);
-        if (deleteError) {
-          toast.error("Failed to update collections: " + deleteError.message);
-          onOpenChange(false);
-          onSuccess();
-          return;
-        }
-      }
     } else {
       const { data, error } = await supabase
         .from("library_sets")
@@ -163,26 +120,11 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
         toast.error("Failed to create set: " + (error?.message || "Unknown error"));
         return;
       }
-      setId = data.id;
-      const { error: addError } = await addSetToMySets(user.id, setId);
+      const { error: addError } = await addSetToMySets(user.id, data.id);
       if (addError) {
         toast.error("Set created, but adding it to My Sets failed: " + addError.message);
       } else {
         toast.success("Set created");
-      }
-    }
-
-    // Insert collection associations
-    if (collectionIds.length > 0) {
-      const associations = collectionIds.map((collectionId) => ({
-        library_set_id: setId,
-        user_collection_id: collectionId,
-      }));
-      const { error: insertError } = await supabase
-        .from("user_collection_sets")
-        .insert(associations);
-      if (insertError) {
-        toast.error("Failed to update collections: " + insertError.message);
       }
     }
 
@@ -370,15 +312,6 @@ export function SetFormDialog({ open, onOpenChange, set, onSuccess }: SetFormDia
                 </FormItem>
               )}
             />
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Collections</label>
-              <CollectionMultiSelect
-                value={collectionIds}
-                onChange={setCollectionIds}
-                placeholder="Add to collections..."
-              />
-            </div>
 
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

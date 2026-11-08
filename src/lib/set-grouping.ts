@@ -97,3 +97,19 @@ export function filterSets(
     );
   });
 }
+
+// Percentage comes from the summed totals so big sets weigh more than small ones.
+export function collectionSummary(sets: MySet[], statsMap: Map<string, SetStats>): string {
+  let owned = 0;
+  let total = 0;
+  let pending = 0;
+  for (const s of sets) {
+    const stats = statsMap.get(s.id);
+    if (!stats) continue;
+    owned += stats.owned;
+    total += stats.total;
+    pending += stats.pending;
+  }
+  const pct = total > 0 ? Math.round((owned / total) * 100) : 0;
+  return `${pct}% · ${owned} / ${total} · ${pending} pending`;
+}

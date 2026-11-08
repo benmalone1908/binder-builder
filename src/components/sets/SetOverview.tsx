@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useMySets } from "@/contexts/MySetsContext";
 import { cn } from "@/lib/utils";
 import { closestToCompletion, recentlyAddedSets, recentlyUpdatedCards, totals } from "@/lib/dashboard";
-import { filterSets, groupSetsByCollection, groupSetsByYear } from "@/lib/set-grouping";
+import { collectionSummary, filterSets, groupSetsByCollection, groupSetsByYear } from "@/lib/set-grouping";
 import type { CompletionFilter, GroupBy } from "@/lib/set-grouping";
 import { SPORTS, SPORT_LABELS } from "@/lib/sports";
 import type { Sport } from "@/lib/sports";
@@ -145,7 +145,9 @@ export function SetOverview({ onOpenSet, onOpenCard, groupBy = "year" }: SetOver
             <div key={group.key} className="space-y-2">
               <h2 className="flex items-baseline gap-2">
                 <span className="text-base font-semibold">{group.label}</span>
-                <span className="text-xs text-muted-foreground">{groupSummary(group.sets, statsMap)}</span>
+                <span className="text-xs text-muted-foreground">{groupBy === "collection" && collections.length > 0 && group.key !== "uncollected"
+                    ? collectionSummary(group.sets, statsMap)
+                    : groupSummary(group.sets, statsMap)}</span>
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {group.sets.map((set) => (

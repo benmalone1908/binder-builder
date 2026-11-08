@@ -1,6 +1,7 @@
 import { MoreVertical } from "lucide-react";
 import type { MySet, SetStats } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AddToCollectionMenu } from "@/components/collections/AddToCollectionMenu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,9 +19,10 @@ interface SetListRowProps {
   isAdmin: boolean;
   onSelect(id: string): void;
   onAction(action: SetRowAction, set: MySet): void;
+  onManageCollections?: () => void;
 }
 
-export function SetListRow({ set, stats, selected, isAdmin, onSelect, onAction }: SetListRowProps) {
+export function SetListRow({ set, stats, selected, isAdmin, onSelect, onAction, onManageCollections }: SetListRowProps) {
   const percentage = stats?.percentage ?? 0;
 
   return (
@@ -53,8 +55,7 @@ export function SetListRow({ set, stats, selected, isAdmin, onSelect, onAction }
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => onAction("remove", set)}>Remove from my sets</DropdownMenuItem>
-          {/* Collections arrive in Task 14. */}
-          <DropdownMenuItem disabled>Add to collection ▸</DropdownMenuItem>
+          <AddToCollectionMenu setId={set.id} onNewCollection={onManageCollections} />
           {isAdmin && (
             <>
               <DropdownMenuSeparator />
