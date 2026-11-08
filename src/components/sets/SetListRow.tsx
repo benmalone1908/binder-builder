@@ -1,5 +1,6 @@
 import { MoreVertical } from "lucide-react";
 import type { MySet, SetStats } from "@/lib/types";
+import { setNameInYearGroup } from "@/lib/set-display";
 import { cn } from "@/lib/utils";
 import { AddToCollectionMenu } from "@/components/collections/AddToCollectionMenu";
 import {
@@ -20,10 +21,22 @@ interface SetListRowProps {
   onSelect(id: string): void;
   onAction(action: SetRowAction, set: MySet): void;
   onManageCollections?: () => void;
+  /** Year of the heading this row sits under; a matching leading year is dropped from the name. */
+  groupYear?: number;
 }
 
-export function SetListRow({ set, stats, selected, isAdmin, onSelect, onAction, onManageCollections }: SetListRowProps) {
+export function SetListRow({
+  set,
+  stats,
+  selected,
+  isAdmin,
+  onSelect,
+  onAction,
+  onManageCollections,
+  groupYear,
+}: SetListRowProps) {
   const percentage = stats?.percentage ?? 0;
+  const displayName = groupYear === undefined ? set.name : setNameInYearGroup(set, groupYear);
 
   return (
     <div
@@ -38,7 +51,7 @@ export function SetListRow({ set, stats, selected, isAdmin, onSelect, onAction, 
         aria-current={selected ? "true" : undefined}
         className="min-w-0 flex-1 px-2 py-1.5 text-left"
       >
-        <span className="block truncate text-sm font-medium">{set.name}</span>
+        <span className="block truncate text-sm font-medium">{displayName}</span>
         {set.insert_set_name && (
           <span className="block truncate text-xs text-muted-foreground">{set.insert_set_name}</span>
         )}

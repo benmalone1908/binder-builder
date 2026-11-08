@@ -1,3 +1,4 @@
+import { setDisplayName } from "@/lib/set-display";
 import { compareCardNumbers } from "@/lib/checklist";
 import type { CardStatus } from "@/lib/status";
 import type { LiteItem, MySet, UserStatus } from "@/lib/types";
@@ -11,7 +12,7 @@ export interface CardHit {
 // Rainbow rows share a card number and player, and multi-year rows a set, so parallel and year tell them apart.
 export function cardLabel(item: LiteItem, set: MySet): string {
   const parallel = item.parallel ? ` · ${item.parallel}` : "";
-  return `#${item.card_number} ${item.player_name}${parallel} · ${set.name} ${item.year ?? set.year}`;
+  return `#${item.card_number} ${item.player_name}${parallel} · ${setDisplayName(set, item.year ?? set.year)}`;
 }
 
 function tokenize(query: string): string[] {

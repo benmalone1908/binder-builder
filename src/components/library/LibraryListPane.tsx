@@ -1,3 +1,4 @@
+import { setNameInYearGroup } from "@/lib/set-display";
 import { useMemo } from "react";
 import type { Tables } from "@/integrations/supabase/types";
 import { useMySets } from "@/contexts/MySetsContext";
@@ -142,7 +143,9 @@ export function LibraryListPane({
                       )}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{set.name}</span>
+                        <span className="block truncate text-sm font-medium">
+                          {/^\d{4}$/.test(group.key) ? setNameInYearGroup(set, Number(group.key)) : set.name}
+                        </span>
                         {set.insert_set_name && (
                           <span className="block truncate text-xs text-muted-foreground">{set.insert_set_name}</span>
                         )}

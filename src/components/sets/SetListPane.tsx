@@ -137,6 +137,7 @@ export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: 
                   onSelect={onSelect}
                   onAction={(action, s) => setDialog({ action, set: s })}
                   onManageCollections={() => setManageOpen(true)}
+                  groupYear={effectiveGroupBy === "year" && /^\d{4}$/.test(group.key) ? Number(group.key) : undefined}
                 />
               ))}
             </div>

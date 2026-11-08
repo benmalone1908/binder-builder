@@ -1,3 +1,4 @@
+import { setDisplayName } from "@/lib/set-display";
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ export function FindCard() {
                 className="flex w-full items-center rounded-sm px-3 py-1.5 text-left text-sm hover:bg-accent"
                 onClick={() => go(`/sets/${set.id}`)}
               >
-                {set.name} {set.year} · {statsMap.get(set.id)?.percentage ?? 0}%
+                {setDisplayName(set)} · {statsMap.get(set.id)?.percentage ?? 0}%
               </button>
             ))}
           </div>

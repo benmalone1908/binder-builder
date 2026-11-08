@@ -4,6 +4,7 @@ import { STATUS_CLASSES, STATUS_LABELS } from "@/lib/status";
 import type { RecentCard } from "@/lib/dashboard";
 import { cardLabel } from "@/lib/search";
 import type { MySet, SetStats } from "@/lib/types";
+import { setDisplayName } from "@/lib/set-display";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface DashboardStripProps {
@@ -61,9 +62,7 @@ function Empty({ children }: { children: ReactNode }) {
 const ROW =
   "flex w-full items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-sm hover:bg-muted";
 
-function setLabel(set: MySet) {
-  return `${set.name} ${set.year}`;
-}
+const setLabel = (set: MySet) => setDisplayName(set);
 
 export function DashboardStrip({
   totals,

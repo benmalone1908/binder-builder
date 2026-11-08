@@ -1,3 +1,4 @@
+import { setDisplayName } from "@/lib/set-display";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,7 +53,7 @@ export function SetNotInCollection({ setId, onAdded, onMissing }: SetNotInCollec
   return (
     <div className="mx-auto max-w-md space-y-3 py-12 text-center">
       <h2 className="text-lg font-semibold">
-        {set.year} {set.name}
+        {setDisplayName(set)}
       </h2>
       <p className="text-muted-foreground">This set isn't in your collection</p>
       <Button onClick={() => void handleAdd()} disabled={busy}>
