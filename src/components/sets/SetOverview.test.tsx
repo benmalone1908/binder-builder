@@ -20,6 +20,8 @@ function provide(sets: MySet[], stats: Record<string, SetStats>) {
     collections: [],
     joins: [],
     loading: false,
+    error: null,
+    reload: vi.fn(),
   };
 }
 
@@ -46,6 +48,25 @@ describe("SetOverview", () => {
       ],
       { done: makeStats(5, 5), zero: makeStats(0, 0), part: makeStats(10, 3) },
     );
+  });
+
+  it("shows Loading… rather than No sets yet while the first load runs", () => {
+    provide([], {});
+    mySets.value = { ...mySets.value, loading: true };
+    renderOverview();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.queryByText("No sets yet")).not.toBeInTheDocument();
+  });
+
+  it("shows the load error with a Retry that reloads", async () => {
+    const reload = vi.fn();
+    provide([], {});
+    mySets.value = { ...mySets.value, error: "Couldn't load your sets.", reload };
+    renderOverview();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load your sets.");
+    expect(screen.queryByText("No sets yet")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reload).toHaveBeenCalled();
   });
 
   it("renders the four dashboard panels", () => {

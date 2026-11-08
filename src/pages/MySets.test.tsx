@@ -58,8 +58,19 @@ describe("MySets", () => {
       collections: [],
       joins: [],
       loading: false,
+      error: null,
       reload: vi.fn(),
     };
+  });
+
+  it("shows the load error, not the not-in-collection prompt, for an unknown id after a failed load", async () => {
+    const reload = vi.fn();
+    mySets.value = { ...mySets.value, setsById: new Map(), error: "Couldn't load your sets.", reload };
+    renderAt("/sets/zzz");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load your sets.");
+    expect(screen.queryByText(/isn't in your collection/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reload).toHaveBeenCalled();
   });
 
   it("shows the collection overview when nothing is selected", () => {

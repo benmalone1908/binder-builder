@@ -107,6 +107,37 @@ describe("MySetsProvider", () => {
     expect(mock.calls).toEqual([]);
   });
 
+  it("reports a failed load and keeps the previous good data", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderProvider();
+    await ready();
+    expect(latest.error).toBeNull();
+
+    mock.resolveFor("user_card_status", { error: { message: "timeout" } });
+    await act(async () => {
+      await latest.reload();
+    });
+    expect(latest.error).toBe("Couldn't load your sets.");
+    expect(latest.statsMap.get("s1")).toEqual({ total: 3, owned: 1, pending: 1, percentage: 33 });
+
+    mock.resolveFor("user_card_status", { data: [] });
+    await act(async () => {
+      await latest.reload();
+    });
+    expect(latest.error).toBeNull();
+    expect(latest.statsMap.get("s1")?.owned).toBe(0);
+    spy.mockRestore();
+  });
+
+  it("treats a failed user_sets query as an error, not an empty collection", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mock.resolveFor("user_sets", { error: { message: "down" } });
+    renderProvider();
+    await ready();
+    expect(latest.error).toBe("Couldn't load your sets.");
+    spy.mockRestore();
+  });
+
   it("skips the joins query when the user has no collections", async () => {
     mock.resolveFor("user_collections", { data: [] });
     renderProvider();

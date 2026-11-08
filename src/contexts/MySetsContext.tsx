@@ -16,6 +16,8 @@ interface MySetsContextType {
   collections: Tables<"user_collections">[];
   joins: CollectionJoin[];
   loading: boolean;
+  // Set when the last load failed; the previous good data stays in place.
+  error: string | null;
   reload(): Promise<void>;
   applyStatus(itemIds: string[], status: CardStatus, serialOwned?: string | null): void;
   applyJoins(patch: (joins: CollectionJoin[]) => CollectionJoin[]): void;
@@ -27,22 +29,25 @@ const PAGE_SIZE = 1000;
 const ITEM_COLUMNS =
   "id, library_set_id, card_number, player_name, team, parallel, parallel_print_run, year";
 
-// Pages a query in PAGE_SIZE ranges until a short page comes back.
+const LOAD_ERROR = "Couldn't load your sets.";
+
+// Pages a query in PAGE_SIZE ranges until a short page comes back. A failed page fails the whole
+// fetch: publishing the pages before it would show wrong counts as if they were real.
 async function fetchAllPages<T>(
   label: string,
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-): Promise<T[]> {
+): Promise<{ rows: T[]; failed: boolean }> {
   const rows: T[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await page(offset, offset + PAGE_SIZE - 1);
     if (error || !data) {
-      if (error) console.error(`${label} query error:`, error);
-      break;
+      console.error(`${label} query error:`, error ?? "no data");
+      return { rows, failed: true };
     }
     rows.push(...data);
     if (data.length < PAGE_SIZE) break;
   }
-  return rows;
+  return { rows, failed: false };
 }
 
 export function MySetsProvider({ children }: { children: ReactNode }) {
@@ -54,6 +59,7 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
   const [collections, setCollections] = useState<Tables<"user_collections">[]>([]);
   const [joins, setJoins] = useState<CollectionJoin[]>([]);
   const [loading, setLoading] = useState(!!userId);
+  const [error, setError] = useState<string | null>(null);
   // Guards against a slow load for a previous user overwriting a newer one.
   const loadToken = useRef(0);
 
@@ -65,6 +71,7 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
       setStatusMap(new Map());
       setCollections([]);
       setJoins([]);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -77,8 +84,15 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
           .eq("user_id", userId),
         supabase.from("user_collections").select("*").eq("user_id", userId).order("name"),
       ]);
-      if (userSetsResult.error) console.error("User sets query error:", userSetsResult.error);
-      if (collectionsResult.error) console.error("Collections query error:", collectionsResult.error);
+      if (userSetsResult.error || collectionsResult.error) {
+        if (userSetsResult.error) console.error("User sets query error:", userSetsResult.error);
+        if (collectionsResult.error) console.error("Collections query error:", collectionsResult.error);
+        if (token === loadToken.current) {
+          setError(LOAD_ERROR);
+          setLoading(false);
+        }
+        return;
+      }
 
       const mySets: MySet[] = (userSetsResult.data ?? []).map((r) => ({
         ...(r.library_sets as unknown as Tables<"library_sets">),
@@ -89,9 +103,9 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
       const setIds = mySets.map((s) => s.id);
       const collectionIds = myCollections.map((c) => c.id);
 
-      const [liteItems, statusRows, joinRows] = await Promise.all([
+      const [itemsPage, statusPage, joinsResult] = await Promise.all([
         setIds.length === 0
-          ? Promise.resolve([] as LiteItem[])
+          ? Promise.resolve({ rows: [] as LiteItem[], failed: false })
           : fetchAllPages<LiteItem>("Checklist items", (from, to) =>
               supabase
                 .from("library_checklist_items")
@@ -114,20 +128,25 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
             .range(from, to),
         ),
         collectionIds.length === 0
-          ? Promise.resolve([] as CollectionJoin[])
+          ? Promise.resolve({ rows: [] as CollectionJoin[], failed: false })
           : supabase
               .from("user_collection_sets")
               .select("library_set_id, user_collection_id")
               .in("user_collection_id", collectionIds)
-              .then(({ data, error }) => {
-                if (error) console.error("Collection sets query error:", error);
-                return (data ?? []) as CollectionJoin[];
+              .then(({ data, error: joinsError }) => {
+                if (joinsError) console.error("Collection sets query error:", joinsError);
+                return { rows: (data ?? []) as CollectionJoin[], failed: !!joinsError };
               }),
       ]);
 
       if (token !== loadToken.current) return;
+      if (itemsPage.failed || statusPage.failed || joinsResult.failed) {
+        setError(LOAD_ERROR);
+        setLoading(false);
+        return;
+      }
       const map = new Map<string, UserStatus>();
-      for (const row of statusRows) {
+      for (const row of statusPage.rows) {
         map.set(row.library_checklist_item_id, {
           status: row.status,
           serial_owned: row.serial_owned,
@@ -136,11 +155,13 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
       }
       setSets(mySets);
       setCollections(myCollections);
-      setItems(liteItems);
+      setItems(itemsPage.rows);
       setStatusMap(map);
-      setJoins(joinRows);
+      setJoins(joinsResult.rows);
+      setError(null);
     } catch (err) {
       console.error("MySets load error:", err);
+      if (token === loadToken.current) setError(LOAD_ERROR);
     }
     if (token === loadToken.current) setLoading(false);
   }, [userId]);
@@ -191,8 +212,21 @@ export function MySetsProvider({ children }: { children: ReactNode }) {
   }, [sets, items, statusMap]);
 
   const value = useMemo(
-    () => ({ sets, setsById, items, statusMap, statsMap, collections, joins, loading, reload, applyStatus, applyJoins }),
-    [sets, setsById, items, statusMap, statsMap, collections, joins, loading, reload, applyStatus, applyJoins],
+    () => ({
+      sets,
+      setsById,
+      items,
+      statusMap,
+      statsMap,
+      collections,
+      joins,
+      loading,
+      error,
+      reload,
+      applyStatus,
+      applyJoins,
+    }),
+    [sets, setsById, items, statusMap, statsMap, collections, joins, loading, error, reload, applyStatus, applyJoins],
   );
 
   return <MySetsContext.Provider value={value}>{children}</MySetsContext.Provider>;

@@ -7,6 +7,7 @@ import { SetListPane } from "@/components/sets/SetListPane";
 import { Checklist } from "@/components/checklist/Checklist";
 import { SetNotInCollection } from "@/components/sets/SetNotInCollection";
 import { SetOverview } from "@/components/sets/SetOverview";
+import { MySetsLoadError } from "@/components/sets/MySetsLoadError";
 
 const COLLAPSED_KEY = "bindered.setPaneCollapsed";
 
@@ -31,7 +32,7 @@ export default function MySets() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { setsById, loading, reload } = useMySets();
+  const { setsById, loading, error, reload } = useMySets();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [groupBy, setGroupBy] = useState<GroupBy>("year");
 
@@ -54,6 +55,9 @@ export default function MySets() {
     );
   } else if (setsById.has(selectedId)) {
     right = <Checklist key={selectedId} setId={selectedId} highlightItemId={searchParams.get("card")} />;
+  } else if (error) {
+    // A failed load proves nothing about membership, so don't offer to add the set.
+    right = <MySetsLoadError message={error} onRetry={() => void reload()} />;
   } else if (loading) {
     // Until My Sets has loaded, an absent id doesn't mean the set isn't the user's.
     right = <p className="text-muted-foreground">Loading...</p>;

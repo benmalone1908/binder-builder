@@ -12,6 +12,7 @@ import type { MySet, SetStats } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DashboardStrip } from "./DashboardStrip";
+import { MySetsLoadError } from "./MySetsLoadError";
 import { SetCard } from "./SetCard";
 
 interface SetOverviewProps {
@@ -41,7 +42,7 @@ function groupSummary(sets: MySet[], statsMap: Map<string, SetStats>): string {
 }
 
 export function SetOverview({ onOpenSet, onOpenCard, groupBy = "year" }: SetOverviewProps) {
-  const { sets, setsById, items, statusMap, statsMap, collections, joins } = useMySets();
+  const { sets, setsById, items, statusMap, statsMap, collections, joins, loading, error, reload } = useMySets();
   const [completion, setCompletion] = useState<CompletionFilter>("all");
   const [sport, setSport] = useState<Sport | "all">("all");
   const [sportOpen, setSportOpen] = useState(false);
@@ -71,6 +72,8 @@ export function SetOverview({ onOpenSet, onOpenCard, groupBy = "year" }: SetOver
       : groupSetsByYear(visible);
   }, [sets, statsMap, effectiveSport, completion, groupBy, collections, joins]);
 
+  if (error) return <MySetsLoadError message={error} onRetry={() => void reload()} />;
+  if (loading && sets.length === 0) return <p className="text-muted-foreground">Loading…</p>;
   if (sets.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
