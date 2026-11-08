@@ -189,29 +189,6 @@ export function ImportChecklistPanel({
     const skipped = validCards.length - newCards.length;
 
     if (newCards.length === 0) {
-      // Show which new cards matched which existing cards
-      const matchedPairs = validCards.map(card => {
-        const key = normalizeKey(card.card_number, card.player_name, card.year, importParallel);
-        const matchingExisting = existingCards?.find(
-          ec => normalizeKey(ec.card_number, ec.player_name, ec.year, ec.parallel) === key
-        );
-        const yearSuffix = isMultiYear ? ` (${card.year ?? "no year"}${importParallel ? `, ${importParallel}` : ""})` : "";
-        return {
-          newCard: `${card.card_number} - ${card.player_name}${yearSuffix}`,
-          newKey: key,
-          matchedExisting: matchingExisting
-            ? `${matchingExisting.card_number} - ${matchingExisting.player_name}${isMultiYear ? ` (${matchingExisting.year ?? "no year"}${matchingExisting.parallel ? `, ${matchingExisting.parallel}` : ""})` : ""}`
-            : "NO MATCH FOUND (BUG!)",
-        };
-      });
-      console.log("Duplicate check details:", {
-        setId,
-        isMultiYear,
-        importParallel,
-        existingCount: existingCards?.length || 0,
-        validCardsCount: validCards.length,
-        matchedPairs,
-      });
       toast.info(`All ${skipped} cards already exist in this set`);
       setPhase("preview");
       return;

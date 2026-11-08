@@ -37,19 +37,53 @@ describe("user-sets data layer", () => {
     expect(result.error?.message).toBe("denied");
   });
 
-  it("removeSetFromMySets deletes statuses before the user_sets row", async () => {
+  it("removeSetFromMySets deletes the user_sets row before the statuses", async () => {
     mock.resolveWith({ data: [{ id: "i1" }, { id: "i2" }] });
     const result = await removeSetFromMySets("u1", "s1");
     expect(result.error).toBeNull();
 
     const deletes = mock.calls.filter((c) => c.op === "delete");
-    expect(deletes.map((c) => c.table)).toEqual(["user_card_status", "user_sets"]);
+    expect(deletes.map((c) => c.table)).toEqual(["user_sets", "user_card_status"]);
 
     const statusIn = mock.calls.find(
       (c) => c.table === "user_card_status" && c.op === "in",
     );
     expect(statusIn?.args).toEqual(["library_checklist_item_id", ["i1", "i2"]]);
-    expect(mock.calls.indexOf(deletes[0])).toBeLessThan(mock.calls.indexOf(deletes[1]));
+    const range = mock.calls.find((c) => c.table === "library_checklist_items" && c.op === "range");
+    expect(range?.args).toEqual([0, 999]);
+  });
+
+  it("removeSetFromMySets pages item ids in 1000s", async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => ({ id: `i${i}` }));
+    let page = 0;
+    const from = mock.client.from.getMockImplementation()!;
+    mock.client.from.mockImplementation((table: string) => {
+      const builder = from(table) as Record<string, unknown>;
+      if (table === "library_checklist_items") {
+        const data = page++ === 0 ? full : [{ id: "last" }];
+        builder.then = (onFulfilled: (v: unknown) => unknown) =>
+          Promise.resolve({ data, error: null }).then(onFulfilled);
+      }
+      return builder;
+    });
+    try {
+      await removeSetFromMySets("u1", "s1");
+    } finally {
+      mock.client.from.mockImplementation(from);
+    }
+    const ranges = mock.calls.filter((c) => c.table === "library_checklist_items" && c.op === "range");
+    expect(ranges.map((c) => c.args)).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ]);
+    expect(mock.calls.filter((c) => c.table === "user_card_status" && c.op === "delete")).toHaveLength(2);
+  });
+
+  it("removeSetFromMySets stops before touching statuses if the user_sets delete fails", async () => {
+    mock.resolveWith({ error: { message: "denied" } });
+    const result = await removeSetFromMySets("u1", "s1");
+    expect(result.error).toEqual({ message: "denied" });
+    expect(mock.calls.some((c) => c.table === "user_card_status")).toBe(false);
   });
 
   it("removeSetFromMySets skips the status delete when the set has no items", async () => {

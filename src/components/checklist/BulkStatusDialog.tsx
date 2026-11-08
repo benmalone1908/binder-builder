@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import type { ChecklistItem } from "@/lib/checklist";
-import { STATUS_LABELS, type CardStatus } from "@/lib/status";
+import { CARD_STATUSES, STATUS_LABELS, type CardStatus } from "@/lib/status";
 import {
   Dialog,
   DialogContent,
@@ -136,9 +136,11 @@ export function BulkStatusDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="need">Need</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="owned">Have</SelectItem>
+                {CARD_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {STATUS_LABELS[s]}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

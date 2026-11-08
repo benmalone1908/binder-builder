@@ -1,6 +1,8 @@
 import type { ChecklistItem } from "@/lib/checklist";
+import { STATUS_LABELS } from "@/lib/status";
 
-// Status is written as the DB value (need/pending/owned) so exports round-trip with imports.
+// Status uses the words shown in the app (Need/Pending/Have). The paste import has no status
+// column, so nothing reads this back.
 export function exportChecklistToCSV(
   setName: string,
   items: ChecklistItem[]
@@ -13,7 +15,7 @@ export function exportChecklistToCSV(
     item.subset_name || '',
     item.parallel || '',
     item.serial_owned || '',
-    item.status,
+    STATUS_LABELS[item.status],
   ]);
 
   const csvContent = [headers, ...rows]
