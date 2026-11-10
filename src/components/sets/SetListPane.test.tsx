@@ -65,6 +65,15 @@ describe("SetListPane", () => {
     expect(screen.getByText("Rookie Rainbow")).toBeInTheDocument();
   });
 
+  it("shows a quiet percent per row, and a check for a completed set", () => {
+    const [first] = sets;
+    mySets.value.statsMap = new Map(sets.map((s) => [s.id, s.id === first.id ? makeStats(10, 10) : makeStats(10, 5)]));
+    renderPane();
+    expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Complete")).toBeInTheDocument();
+    expect(screen.queryByText("100%")).not.toBeInTheDocument();
+  });
+
   it("calls onSelect with the set id when a row is clicked", async () => {
     const onSelect = renderPane();
     await userEvent.click(screen.getByText("Bowman"));
