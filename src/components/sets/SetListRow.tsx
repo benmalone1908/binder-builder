@@ -1,6 +1,6 @@
 import { Check, MoreVertical } from "lucide-react";
 import type { MySet, SetStats } from "@/lib/types";
-import { setNameInYearGroup } from "@/lib/set-display";
+import { setNameInYearGroup, setSubtitle } from "@/lib/set-display";
 import { cn } from "@/lib/utils";
 import { AddToCollectionMenu } from "@/components/collections/AddToCollectionMenu";
 import {
@@ -54,13 +54,11 @@ export function SetListRow({
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{displayName}</span>
-          {set.insert_set_name && (
-            <span
-              className={cn("block truncate text-xs", selected ? "text-accent-foreground/80" : "text-muted-foreground")}
-            >
-              {set.insert_set_name}
-            </span>
-          )}
+          <span
+            className={cn("block truncate text-xs", selected ? "text-accent-foreground/80" : "text-muted-foreground")}
+          >
+            {setSubtitle(set)}
+          </span>
         </span>
         {/* A quiet number instead of a bar: a bar under every row made the list read as stripes. */}
         {complete ? (

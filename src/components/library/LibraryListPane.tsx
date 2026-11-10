@@ -1,4 +1,4 @@
-import { setNameInYearGroup } from "@/lib/set-display";
+import { setNameInYearGroup, setSubtitle } from "@/lib/set-display";
 import { useMemo } from "react";
 import type { Tables } from "@/integrations/supabase/types";
 import { useMySets } from "@/contexts/MySetsContext";
@@ -146,9 +146,7 @@ export function LibraryListPane({
                         <span className="block truncate text-sm font-medium">
                           {/^\d{4}$/.test(group.key) ? setNameInYearGroup(set, Number(group.key)) : set.name}
                         </span>
-                        {set.insert_set_name && (
-                          <span className="block truncate text-xs text-muted-foreground">{set.insert_set_name}</span>
-                        )}
+                        <span className="block truncate text-xs text-muted-foreground">{setSubtitle(set)}</span>
                         <span className="block text-xs text-muted-foreground">
                           {countsFailed ? "— cards" : `${count} ${count === 1 ? "card" : "cards"}`}
                         </span>

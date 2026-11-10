@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { nameHasYear, setDisplayName, setNameInYearGroup } from "./set-display";
+import { nameHasYear, setDisplayName, setNameInYearGroup, setSubtitle } from "./set-display";
 
 describe("nameHasYear", () => {
   test("matches a year token anywhere in the name", () => {
@@ -36,5 +36,18 @@ describe("setNameInYearGroup", () => {
   });
   test("never returns an empty name", () => {
     expect(setNameInYearGroup({ name: "2025" }, 2025)).toBe("2025");
+  });
+});
+
+describe("setSubtitle", () => {
+  test("prefers the insert set name", () => {
+    expect(setSubtitle({ set_type: "insert", insert_set_name: "Stars of MLB" })).toBe("Stars of MLB");
+  });
+  test("labels a base set", () => {
+    expect(setSubtitle({ set_type: "base", insert_set_name: null })).toBe("Base Set");
+  });
+  test("falls back to the set type for other kinds", () => {
+    expect(setSubtitle({ set_type: "rainbow", insert_set_name: null })).toBe("Rainbow");
+    expect(setSubtitle({ set_type: "insert", insert_set_name: "" })).toBe("Insert");
   });
 });
