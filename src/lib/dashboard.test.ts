@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { makeSet, makeStats } from "@/test/fixtures";
 import type { LiteItem, UserStatus } from "@/lib/types";
-import { closestToCompletion, recentlyAddedSets, recentlyUpdatedCards, totals } from "./dashboard";
+import { nearlyCompleteSets, pendingCards, recentlyAddedSets, recentlyUpdatedCards, totals } from "./dashboard";
 
 function makeItem(id: string, setId: string): LiteItem {
   return {
@@ -17,39 +17,50 @@ function makeItem(id: string, setId: string): LiteItem {
 }
 
 describe("totals", () => {
-  it("counts completed only when total > 0 and owned === total", () => {
-    const sets = [makeSet({ id: "a" }), makeSet({ id: "b" }), makeSet({ id: "c" })];
+  it("counts sets, complete and nearly complete sets, and cards by status", () => {
+    const sets = ["a", "b", "c", "d"].map((id) => makeSet({ id }));
     const statsMap = new Map([
       ["a", makeStats(10, 10)],
       ["b", makeStats(0, 0)],
       ["c", makeStats(10, 4, 3)],
+      ["d", makeStats(20, 19)],
     ]);
-    expect(totals(sets, statsMap)).toEqual({ sets: 3, completed: 1, owned: 14, pending: 3 });
+    expect(totals(sets, statsMap)).toEqual({
+      sets: 4,
+      completed: 1,
+      nearlyComplete: 1,
+      owned: 33,
+      pending: 3,
+      need: 4,
+      percentage: 83,
+    });
   });
 
   it("treats a set without stats as empty", () => {
-    expect(totals([makeSet({ id: "a" })], new Map())).toEqual({ sets: 1, completed: 0, owned: 0, pending: 0 });
+    expect(totals([makeSet({ id: "a" })], new Map())).toEqual({
+      sets: 1,
+      completed: 0,
+      nearlyComplete: 0,
+      owned: 0,
+      pending: 0,
+      need: 0,
+      percentage: 0,
+    });
   });
 });
 
-describe("closestToCompletion", () => {
-  it("excludes complete and zero-card sets and sorts by percentage desc", () => {
-    const sets = ["full", "empty", "low", "high", "mid"].map((id) => makeSet({ id }));
+describe("nearlyCompleteSets", () => {
+  it("keeps open sets strictly over 90%, closest first", () => {
+    const sets = ["full", "empty", "exact", "close", "closer", "mid"].map((id) => makeSet({ id }));
     const statsMap = new Map([
       ["full", makeStats(10, 10)],
       ["empty", makeStats(0, 0)],
-      ["low", makeStats(10, 1)],
-      ["high", makeStats(10, 9)],
+      ["exact", makeStats(10, 9)],
+      ["close", makeStats(100, 93)],
+      ["closer", makeStats(100, 99)],
       ["mid", makeStats(10, 5)],
     ]);
-    expect(closestToCompletion(sets, statsMap).map((s) => s.id)).toEqual(["high", "mid", "low"]);
-  });
-
-  it("limits to n, defaulting to 5", () => {
-    const sets = Array.from({ length: 7 }, (_, i) => makeSet({ id: `s${i}` }));
-    const statsMap = new Map(sets.map((s, i) => [s.id, makeStats(10, i + 1)]));
-    expect(closestToCompletion(sets, statsMap)).toHaveLength(5);
-    expect(closestToCompletion(sets, statsMap, 2).map((s) => s.id)).toEqual(["s6", "s5"]);
+    expect(nearlyCompleteSets(sets, statsMap).map((s) => s.id)).toEqual(["closer", "close"]);
   });
 });
 
@@ -77,6 +88,15 @@ describe("recentlyUpdatedCards", () => {
       updated_at: "2026-11-06T00:00:00Z",
     });
     expect(recentlyUpdatedCards([...items, orphan], map, setsById, 1).map((r) => r.item.id)).toEqual(["i3"]);
+  });
+
+  it("pendingCards keeps only pending cards, newest first", () => {
+    const map = new Map(statusMap).set("i4", {
+      status: "pending",
+      serial_owned: null,
+      updated_at: "2026-11-04T00:00:00Z",
+    });
+    expect(pendingCards(items, map, setsById).map((r) => r.item.id)).toEqual(["i4", "i3"]);
   });
 });
 

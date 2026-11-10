@@ -69,29 +69,42 @@ describe("SetOverview", () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it("renders the four dashboard tiles as buttons", () => {
+  it("summarises sets and cards on one line", () => {
     renderOverview();
-    for (const name of ["Totals", "Recently updated cards", "Recently added sets", "Closest to completion"]) {
-      expect(screen.getByRole("button", { name })).toBeInTheDocument();
-    }
+    const setsGroup = screen.getByRole("group", { name: "Sets" });
+    expect(setsGroup).toHaveTextContent("3 total");
+    expect(setsGroup).toHaveTextContent("1 complete");
+    expect(setsGroup).toHaveTextContent("0 over 90%");
+    const cardsGroup = screen.getByRole("group", { name: "Cards" });
+    expect(cardsGroup).toHaveTextContent("8 have");
+    expect(cardsGroup).toHaveTextContent("0 pending");
+    expect(cardsGroup).toHaveTextContent("7 need");
+    expect(cardsGroup).toHaveTextContent("53% complete");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("opens the totals breakdown from the Totals tile", async () => {
-    renderOverview();
-    await userEvent.click(screen.getByRole("button", { name: "Totals" }));
-    const dialog = within(screen.getByRole("dialog"));
-    expect(dialog.getByRole("heading", { name: "Totals" })).toBeInTheDocument();
-    expect(dialog.getByText("Completed")).toBeInTheDocument();
-    expect(dialog.getByText("Have")).toBeInTheDocument();
-  });
-
-  it("opens a set from the closest-to-completion modal and closes it", async () => {
+  it("opens recently added sets from the total figure", async () => {
     const { onOpenSet } = renderOverview();
-    await userEvent.click(screen.getByRole("button", { name: "Closest to completion" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByText("Partial Set 2024"));
+    await userEvent.click(screen.getByRole("button", { name: "3 total" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "Recently added sets" })).toBeInTheDocument();
+    await userEvent.click(dialog.getByText("Partial Set 2024"));
     expect(onOpenSet).toHaveBeenCalledWith("part");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("lists open sets past 90% behind the over 90% figure", async () => {
+    provide([makeSet({ id: "near", name: "Nearly There" }), makeSet({ id: "far", name: "Far Off" })], {
+      near: makeStats(20, 19),
+      far: makeStats(10, 5),
+    });
+    const { onOpenSet } = renderOverview();
+    await userEvent.click(screen.getByRole("button", { name: "1 over 90%" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "More than 90% complete" })).toBeInTheDocument();
+    expect(dialog.queryByText("Far Off 2024")).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByText("Nearly There 2024"));
+    expect(onOpenSet).toHaveBeenCalledWith("near");
   });
 
   it("lists a zero-card set under Open and not under Completed", async () => {
@@ -141,10 +154,7 @@ describe("SetOverview", () => {
       ["i1", { status: "owned", serial_owned: null, updated_at: "2026-11-01T00:00:00Z" }],
     ]);
     const { onOpenCard } = renderOverview();
-    const tile = screen.getByRole("button", { name: "Recently updated cards" });
-    expect(tile).toHaveTextContent("1");
-    expect(tile).toHaveTextContent("#7 Mickey Mantle · Topps 2024");
-    await userEvent.click(tile);
+    await userEvent.click(screen.getByRole("button", { name: "1 have" }));
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByText(new Date("2026-11-01T00:00:00Z").toLocaleDateString())).toBeInTheDocument();
     await userEvent.click(dialog.getByText("#7 Mickey Mantle · Topps 2024"));

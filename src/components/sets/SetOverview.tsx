@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { useMySets } from "@/contexts/MySetsContext";
 import { cn } from "@/lib/utils";
-import { closestToCompletion, recentlyAddedSets, recentlyUpdatedCards, totals } from "@/lib/dashboard";
+import { nearlyCompleteSets, pendingCards, recentlyAddedSets, recentlyUpdatedCards, totals } from "@/lib/dashboard";
 import { collectionSummary, filterSets, groupSetsByCollection, groupSetsByYear } from "@/lib/set-grouping";
 import type { CompletionFilter, GroupBy } from "@/lib/set-grouping";
 import { SPORTS, SPORT_LABELS } from "@/lib/sports";
@@ -58,10 +58,11 @@ export function SetOverview({ onOpenSet, onOpenCard, groupBy = "year" }: SetOver
   const dashboard = useMemo(
     () => ({
       totals: totals(sets, statsMap),
-      // The tiles show a count; the modals behind them can afford longer lists.
+      // These lists sit behind a click, so they can afford to be longer than a glance.
       recentCards: recentlyUpdatedCards(items, statusMap, setsById, 20),
+      pendingCards: pendingCards(items, statusMap, setsById),
       recentSets: recentlyAddedSets(sets, 10),
-      closest: closestToCompletion(sets, statsMap, 10),
+      nearlyComplete: nearlyCompleteSets(sets, statsMap),
     }),
     [sets, setsById, items, statusMap, statsMap],
   );

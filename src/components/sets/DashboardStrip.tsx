@@ -1,57 +1,62 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { STATUS_CLASSES, STATUS_LABELS } from "@/lib/status";
-import type { RecentCard } from "@/lib/dashboard";
+import type { CollectionTotals, RecentCard } from "@/lib/dashboard";
 import { cardLabel } from "@/lib/search";
-import type { MySet, SetStats } from "@/lib/types";
 import { setDisplayName } from "@/lib/set-display";
+import type { MySet, SetStats } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface DashboardStripProps {
-  totals: { sets: number; completed: number; owned: number; pending: number };
+  totals: CollectionTotals;
   recentCards: RecentCard[];
+  pendingCards: RecentCard[];
   recentSets: MySet[];
-  closest: MySet[];
+  nearlyComplete: MySet[];
   statsMap: Map<string, SetStats>;
   onOpenSet(id: string): void;
   onOpenCard(setId: string, itemId: string): void;
 }
 
-type TileKey = "totals" | "recent-cards" | "recent-sets" | "closest";
+type ListKey = "recent-sets" | "nearly-complete" | "recent-cards" | "pending-cards";
 
-const TITLES: Record<TileKey, string> = {
-  totals: "Totals",
-  "recent-cards": "Recently updated cards",
+const TITLES: Record<ListKey, string> = {
   "recent-sets": "Recently added sets",
-  closest: "Closest to completion",
+  "nearly-complete": "More than 90% complete",
+  "recent-cards": "Recently updated cards",
+  "pending-cards": "Pending cards",
 };
 
-// The strip shows one number per tile; the detail lives behind a click so the
-// overview reads as a glance, not a wall of text.
-function Tile({
-  tileKey,
-  value,
-  caption,
-  onClick,
-}: {
-  tileKey: TileKey;
-  value: string;
-  caption: string;
-  onClick(): void;
-}) {
+const have = STATUS_LABELS.owned.toLowerCase();
+const pending = STATUS_LABELS.pending.toLowerCase();
+const need = STATUS_LABELS.need.toLowerCase();
+
+// One figure on the summary line. Figures with a list behind them are buttons;
+// the rest are plain text so the line stays quiet.
+function Stat({ value, label, onClick }: { value: string; label: string; onClick?: () => void }) {
+  const content = (
+    <>
+      <span className="text-sm font-bold tabular-nums text-foreground">{value}</span> {label}
+    </>
+  );
+  if (!onClick) return <span>{content}</span>;
   return (
     <button
       type="button"
-      aria-label={TITLES[tileKey]}
       onClick={onClick}
-      className="flex min-w-0 flex-col items-start gap-0.5 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted"
+      className="rounded-sm underline decoration-border underline-offset-4 hover:decoration-foreground"
     >
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {TITLES[tileKey]}
-      </span>
-      <span className="text-2xl font-bold leading-tight tabular-nums">{value}</span>
-      <span className="w-full truncate text-xs text-muted-foreground">{caption}</span>
+      {content}
     </button>
+  );
+}
+
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <span className="text-[10px] font-bold uppercase tracking-wider">{label}</span>
+      {children}
+    </div>
   );
 }
 
@@ -62,31 +67,53 @@ function Empty({ children }: { children: ReactNode }) {
 const ROW =
   "flex w-full items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-sm hover:bg-muted";
 
-const setLabel = (set: MySet) => setDisplayName(set);
+function CardRows({ cards, onPick }: { cards: RecentCard[]; onPick(setId: string, itemId: string): void }) {
+  return (
+    <ul className="space-y-0.5">
+      {cards.map(({ item, set, status, updatedAt }) => (
+        <li key={item.id}>
+          <button type="button" className={ROW} onClick={() => onPick(set.id, item.id)}>
+            <span>{cardLabel(item, set)}</span>
+            <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+              <span className="text-xs text-muted-foreground">{new Date(updatedAt).toLocaleDateString()}</span>
+              <span className={cn("rounded border px-1.5 text-[10px] font-medium", STATUS_CLASSES[status].active)}>
+                {STATUS_LABELS[status]}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SetRows({ sets, meta, onPick }: { sets: MySet[]; meta(set: MySet): string; onPick(id: string): void }) {
+  return (
+    <ul className="space-y-0.5">
+      {sets.map((set) => (
+        <li key={set.id}>
+          <button type="button" className={ROW} onClick={() => onPick(set.id)}>
+            <span>{setDisplayName(set)}</span>
+            <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{meta(set)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function DashboardStrip({
   totals,
   recentCards,
+  pendingCards,
   recentSets,
-  closest,
+  nearlyComplete,
   statsMap,
   onOpenSet,
   onOpenCard,
 }: DashboardStripProps) {
-  const [openTile, setOpenTile] = useState<TileKey | null>(null);
-  const close = () => setOpenTile(null);
-
-  const newestCard = recentCards[0];
-  const newestSet = recentSets[0];
-  const top = closest[0];
-  const topStats = top ? statsMap.get(top.id) : undefined;
-
-  const totalRows: Array<[string, number]> = [
-    ["Sets", totals.sets],
-    ["Completed", totals.completed],
-    ["Have", totals.owned],
-    ["Pending", totals.pending],
-  ];
+  const [openList, setOpenList] = useState<ListKey | null>(null);
+  const close = () => setOpenList(null);
 
   function pickSet(id: string) {
     close();
@@ -98,36 +125,32 @@ export function DashboardStrip({
     onOpenCard(setId, itemId);
   }
 
+  function progress(set: MySet) {
+    const s = statsMap.get(set.id);
+    return s ? `${s.owned}/${s.total} · ${s.percentage}%` : "";
+  }
+
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile
-          tileKey="totals"
-          value={totals.sets.toLocaleString()}
-          caption={`${totals.completed} complete · ${totals.owned.toLocaleString()} have · ${totals.pending} pending`}
-          onClick={() => setOpenTile("totals")}
-        />
-        <Tile
-          tileKey="recent-cards"
-          value={recentCards.length.toLocaleString()}
-          caption={newestCard ? cardLabel(newestCard.item, newestCard.set) : "No cards marked yet."}
-          onClick={() => setOpenTile("recent-cards")}
-        />
-        <Tile
-          tileKey="recent-sets"
-          value={recentSets.length.toLocaleString()}
-          caption={newestSet ? setLabel(newestSet) : "No sets added yet."}
-          onClick={() => setOpenTile("recent-sets")}
-        />
-        <Tile
-          tileKey="closest"
-          value={topStats ? `${topStats.percentage}%` : "—"}
-          caption={top ? setLabel(top) : "Nothing in progress."}
-          onClick={() => setOpenTile("closest")}
-        />
+      <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 border-b pb-3 text-xs text-muted-foreground">
+        <Group label="Sets">
+          <Stat value={totals.sets.toLocaleString()} label="total" onClick={() => setOpenList("recent-sets")} />
+          <Stat value={totals.completed.toLocaleString()} label="complete" />
+          <Stat
+            value={totals.nearlyComplete.toLocaleString()}
+            label="over 90%"
+            onClick={() => setOpenList("nearly-complete")}
+          />
+        </Group>
+        <Group label="Cards">
+          <Stat value={totals.owned.toLocaleString()} label={have} onClick={() => setOpenList("recent-cards")} />
+          <Stat value={totals.pending.toLocaleString()} label={pending} onClick={() => setOpenList("pending-cards")} />
+          <Stat value={totals.need.toLocaleString()} label={need} />
+          <Stat value={`${totals.percentage}%`} label="complete" />
+        </Group>
       </div>
 
-      <Dialog open={openTile !== null} onOpenChange={(open) => !open && close()}>
+      <Dialog open={openList !== null} onOpenChange={(open) => !open && close()}>
         {/* Shrink-to-fit so long card labels widen the modal instead of being clipped;
             the viewport cap makes text wrap rather than scroll sideways. */}
         <DialogContent
@@ -135,85 +158,35 @@ export function DashboardStrip({
           className="max-h-[80vh] w-auto min-w-[20rem] max-w-[min(90vw,72rem)] overflow-y-auto"
         >
           <DialogHeader>
-            <DialogTitle>{openTile ? TITLES[openTile] : ""}</DialogTitle>
+            <DialogTitle>{openList ? TITLES[openList] : ""}</DialogTitle>
           </DialogHeader>
 
-          {openTile === "totals" && (
-            <dl className="grid grid-cols-2 gap-4">
-              {totalRows.map(([label, value]) => (
-                <div key={label}>
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
-                  <dd className="text-2xl font-bold tabular-nums">{value.toLocaleString()}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-
-          {openTile === "recent-cards" &&
-            (recentCards.length === 0 ? (
-              <Empty>No cards marked yet.</Empty>
-            ) : (
-              <ul className="space-y-0.5">
-                {recentCards.map(({ item, set, status, updatedAt }) => (
-                  <li key={item.id}>
-                    <button type="button" className={ROW} onClick={() => pickCard(set.id, item.id)}>
-                      <span>{cardLabel(item, set)}</span>
-                      <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(updatedAt).toLocaleDateString()}
-                        </span>
-                        <span
-                          className={cn(
-                            "rounded border px-1.5 text-[10px] font-medium",
-                            STATUS_CLASSES[status].active,
-                          )}
-                        >
-                          {STATUS_LABELS[status]}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ))}
-
-          {openTile === "recent-sets" &&
+          {openList === "recent-sets" &&
             (recentSets.length === 0 ? (
               <Empty>No sets added yet.</Empty>
             ) : (
-              <ul className="space-y-0.5">
-                {recentSets.map((set) => (
-                  <li key={set.id}>
-                    <button type="button" className={ROW} onClick={() => pickSet(set.id)}>
-                      <span>{setLabel(set)}</span>
-                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                        {new Date(set.added_at).toLocaleDateString()}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <SetRows sets={recentSets} meta={(set) => new Date(set.added_at).toLocaleDateString()} onPick={pickSet} />
             ))}
 
-          {openTile === "closest" &&
-            (closest.length === 0 ? (
-              <Empty>Nothing in progress.</Empty>
+          {openList === "nearly-complete" &&
+            (nearlyComplete.length === 0 ? (
+              <Empty>No open sets are past 90% yet.</Empty>
             ) : (
-              <ul className="space-y-0.5">
-                {closest.map((set) => {
-                  const s = statsMap.get(set.id);
-                  return (
-                    <li key={set.id}>
-                      <button type="button" className={ROW} onClick={() => pickSet(set.id)}>
-                        <span>{setLabel(set)}</span>
-                        <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-                          {s ? `${s.owned}/${s.total} · ${s.percentage}%` : ""}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <SetRows sets={nearlyComplete} meta={progress} onPick={pickSet} />
+            ))}
+
+          {openList === "recent-cards" &&
+            (recentCards.length === 0 ? (
+              <Empty>No cards marked yet.</Empty>
+            ) : (
+              <CardRows cards={recentCards} onPick={pickCard} />
+            ))}
+
+          {openList === "pending-cards" &&
+            (pendingCards.length === 0 ? (
+              <Empty>Nothing pending.</Empty>
+            ) : (
+              <CardRows cards={pendingCards} onPick={pickCard} />
             ))}
         </DialogContent>
       </Dialog>
