@@ -118,7 +118,7 @@ describe("useLibrarySets", () => {
     );
     const list = within(screen.getByRole("navigation", { name: "Library sets" }));
     expect(list.getByText("Chrome Base")).toBeInTheDocument();
-    expect(list.getByText("Chrome Insert")).toBeInTheDocument();
+    expect(list.getByText("Chrome Insert - Future Stars")).toBeInTheDocument();
     expect(list.queryByText("Hoops")).not.toBeInTheDocument();
     expect(list.queryByText("Trout Rainbow")).not.toBeInTheDocument();
   });

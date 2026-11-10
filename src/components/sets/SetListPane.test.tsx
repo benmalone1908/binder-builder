@@ -61,8 +61,16 @@ describe("SetListPane", () => {
     expect(screen.getByText("2023")).toBeInTheDocument();
     expect(screen.getByText("Multi-year & rainbows")).toBeInTheDocument();
     expect(screen.getByText("Topps Series 1")).toBeInTheDocument();
-    expect(screen.getByText("Prospects")).toBeInTheDocument();
+    expect(screen.getByText("Bowman - Prospects")).toBeInTheDocument();
     expect(screen.getByText("Rookie Rainbow")).toBeInTheDocument();
+  });
+
+  it("tags base sets on the name line and gives no row a second line", () => {
+    renderPane();
+    // s1 and s2 are base sets in the fixture; the rainbow is not.
+    expect(screen.getAllByTitle("Base set")).toHaveLength(2);
+    expect(screen.queryByText("Prospects")).not.toBeInTheDocument();
+    expect(screen.queryByText("Rainbow")).not.toBeInTheDocument();
   });
 
   it("shows a quiet percent per row, and a check for a completed set", () => {
@@ -76,14 +84,14 @@ describe("SetListPane", () => {
 
   it("calls onSelect with the set id when a row is clicked", async () => {
     const onSelect = renderPane();
-    await userEvent.click(screen.getByText("Bowman"));
+    await userEvent.click(screen.getByText("Bowman - Prospects"));
     expect(onSelect).toHaveBeenCalledWith("s2");
   });
 
   it("filters rows by the filter box", async () => {
     renderPane();
     await userEvent.type(screen.getByPlaceholderText("Filter sets"), "2023");
-    expect(screen.getByText("Bowman")).toBeInTheDocument();
+    expect(screen.getByText("Bowman - Prospects")).toBeInTheDocument();
     expect(screen.queryByText("Topps Series 1")).not.toBeInTheDocument();
   });
 

@@ -1,7 +1,8 @@
 import { Check, MoreVertical } from "lucide-react";
 import type { MySet, SetStats } from "@/lib/types";
-import { setNameInYearGroup, setSubtitle } from "@/lib/set-display";
+import { setRowName } from "@/lib/set-display";
 import { cn } from "@/lib/utils";
+import { BaseSetTag } from "@/components/sets/BaseSetTag";
 import { AddToCollectionMenu } from "@/components/collections/AddToCollectionMenu";
 import {
   DropdownMenu,
@@ -37,7 +38,7 @@ export function SetListRow({
 }: SetListRowProps) {
   const percentage = stats?.percentage ?? 0;
   const complete = !!stats && stats.total > 0 && stats.owned === stats.total;
-  const displayName = groupYear === undefined ? set.name : setNameInYearGroup(set, groupYear);
+  const displayName = setRowName(set, groupYear);
 
   return (
     <div
@@ -52,13 +53,9 @@ export function SetListRow({
         aria-current={selected ? "true" : undefined}
         className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
       >
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{displayName}</span>
-          <span
-            className={cn("block truncate text-xs", selected ? "text-accent-foreground/80" : "text-muted-foreground")}
-          >
-            {setSubtitle(set)}
-          </span>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className="truncate text-sm font-medium">{displayName}</span>
+          {set.set_type === "base" && <BaseSetTag selected={selected} />}
         </span>
         {/* A quiet number instead of a bar: a bar under every row made the list read as stripes. */}
         {complete ? (

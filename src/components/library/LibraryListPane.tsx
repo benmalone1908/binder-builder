@@ -1,4 +1,5 @@
-import { setNameInYearGroup, setSubtitle } from "@/lib/set-display";
+import { setRowName } from "@/lib/set-display";
+import { BaseSetTag } from "@/components/sets/BaseSetTag";
 import { useMemo } from "react";
 import type { Tables } from "@/integrations/supabase/types";
 import { useMySets } from "@/contexts/MySetsContext";
@@ -143,10 +144,12 @@ export function LibraryListPane({
                       )}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
-                          {/^\d{4}$/.test(group.key) ? setNameInYearGroup(set, Number(group.key)) : set.name}
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium">
+                            {setRowName(set, /^\d{4}$/.test(group.key) ? Number(group.key) : undefined)}
+                          </span>
+                          {set.set_type === "base" && <BaseSetTag selected={selected} />}
                         </span>
-                        <span className="block truncate text-xs text-muted-foreground">{setSubtitle(set)}</span>
                         <span className="block text-xs text-muted-foreground">
                           {countsFailed ? "— cards" : `${count} ${count === 1 ? "card" : "cards"}`}
                         </span>

@@ -1,5 +1,3 @@
-import { SET_TYPE_LABELS, type SetType } from "@/lib/set-types";
-
 // Many set names already carry their year ("2025 Topps Series 1"), so appending
 // the year again reads as a typo. These helpers add or strip the year only when
 // it is not already visible.
@@ -18,9 +16,11 @@ export function setNameInYearGroup(set: { name: string }, groupYear: number): st
   return stripped.length > 0 ? stripped : set.name;
 }
 
-// Second line of a set row. Insert sets show their insert name; everything else
-// names its kind, so every row in a list has the same two-line shape.
-export function setSubtitle(set: { set_type: SetType; insert_set_name: string | null }): string {
-  if (set.insert_set_name) return set.insert_set_name;
-  return set.set_type === "base" ? "Base Set" : SET_TYPE_LABELS[set.set_type];
+// Single-line label for a set in a list. Most set names already include their
+// insert name ("Topps Series 1 - Stars of MLB"); it is appended only when missing,
+// so dropping the old second line never hides which insert a row is.
+export function setRowName(set: { name: string; insert_set_name: string | null }, groupYear?: number): string {
+  const name = groupYear === undefined ? set.name : setNameInYearGroup(set, groupYear);
+  const insert = set.insert_set_name?.trim();
+  return insert && !name.toLowerCase().includes(insert.toLowerCase()) ? `${name} - ${insert}` : name;
 }

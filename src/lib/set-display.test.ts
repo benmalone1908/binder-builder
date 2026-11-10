@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { nameHasYear, setDisplayName, setNameInYearGroup, setSubtitle } from "./set-display";
+import { nameHasYear, setDisplayName, setNameInYearGroup, setRowName } from "./set-display";
 
 describe("nameHasYear", () => {
   test("matches a year token anywhere in the name", () => {
@@ -39,15 +39,17 @@ describe("setNameInYearGroup", () => {
   });
 });
 
-describe("setSubtitle", () => {
-  test("prefers the insert set name", () => {
-    expect(setSubtitle({ set_type: "insert", insert_set_name: "Stars of MLB" })).toBe("Stars of MLB");
+describe("setRowName", () => {
+  test("leaves a name that already includes its insert name", () => {
+    expect(setRowName({ name: "Topps Series 1 - Stars of MLB", insert_set_name: "Stars of MLB" })).toBe(
+      "Topps Series 1 - Stars of MLB",
+    );
   });
-  test("labels a base set", () => {
-    expect(setSubtitle({ set_type: "base", insert_set_name: null })).toBe("Base Set");
+  test("appends an insert name the set name lacks", () => {
+    expect(setRowName({ name: "Bowman", insert_set_name: "Prospects" })).toBe("Bowman - Prospects");
   });
-  test("falls back to the set type for other kinds", () => {
-    expect(setSubtitle({ set_type: "rainbow", insert_set_name: null })).toBe("Rainbow");
-    expect(setSubtitle({ set_type: "insert", insert_set_name: "" })).toBe("Insert");
+  test("strips the group year and ignores a blank insert name", () => {
+    expect(setRowName({ name: "2025 Topps Series 1", insert_set_name: "" }, 2025)).toBe("Topps Series 1");
+    expect(setRowName({ name: "Topps Update", insert_set_name: null })).toBe("Topps Update");
   });
 });
