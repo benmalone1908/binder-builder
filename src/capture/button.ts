@@ -10,7 +10,7 @@ const BUTTON_SOURCE = String.raw`(function (APP, VERSION, MSG) {
   var MAX_TABLES = 6;
   var MAX_PAGES = 60;
   var PAUSE_MS = 350;
-  var BODY_CAP = 20000;
+  var BODY_CAP = 100000;
 
   // Pages fetched in the background are never laid out, so the browser cannot say where a
   // line break falls. Walking the nodes keeps "VAR<br>VAR: Traded" from running together.

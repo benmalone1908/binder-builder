@@ -84,6 +84,7 @@ export function detailsForEntry(
     sport: sport ?? "baseball",
     ...splitProduct(product, brands),
     set_type: "insert",
+    // An "other" entry has no parent, so like any entry with none it is an insert named for itself.
     // A parallel stays under its parent insert so the family groups together. The library matches
     // a captured set by its source number before comparing these fields, so reading the same
     // parallel from its own page (which names it directly) does not create a duplicate.

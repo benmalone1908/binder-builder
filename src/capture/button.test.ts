@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { buttonCode, buttonHref } from "./button";
 import { BUTTON_VERSION, MSG, type PageCapture } from "./types";
+import { readProduct } from "./reader";
 
 const APP = "http://localhost:8080";
 
@@ -192,15 +193,38 @@ describe("capture button", () => {
     expect(posted.find((m) => m.type === MSG.error)).toMatchObject({ id: "r3" });
   });
 
-  it("sends no html and caps the body text at exactly 20,000 characters", async () => {
+  it("sends no html and caps the body text at exactly 100,000 characters", async () => {
     const { posted } = start({
-      html: page(row("1", "Ana Rivera") + row("2", "Ben Okafor"), "") + `<p>${"word ".repeat(10000)}</p>`,
+      html: page(row("1", "Ana Rivera") + row("2", "Ben Okafor"), "") + `<p>${"word ".repeat(30000)}</p>`,
     });
     send(APP, { type: MSG.ready });
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     const sent = posted[0].page as PageCapture;
     expect(sent).not.toHaveProperty("html");
-    expect(sent.bodyText).toHaveLength(20000);
+    expect(sent.bodyText).toHaveLength(100000);
+  });
+
+  it("keeps a long product page's last section marker so its tables are grouped end to end", async () => {
+    const setRows = (names: string[]) =>
+      names
+        .map((n, i) => `<tr><td></td><td><a href="/Checklist.cfm/sid/${9000 + i}/${n.replace(/ /g, "-")}">${n}</a></td></tr>`)
+        .join("");
+    const filler = `<p>${"filler ".repeat(3500)}</p>`;
+    const html =
+      `<h1>2031 Sample Series One</h1><p>Insert Sets (2)</p><table>${setRows(["Night Games", "Stadium Lights"])}</table>` +
+      `${filler}<p>Promo Sets (1)</p><table>${setRows(["Promo Pack Card"])}</table>`;
+    document.title = "2031 Sample Series One Baseball - Inserts and Related Sets";
+    const { posted } = start({ html });
+    send(APP, { type: MSG.ready });
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    const sent = posted[0].page as PageCapture;
+    expect(sent.bodyText.indexOf("Promo Sets (1)")).toBeGreaterThan(20000);
+    const groups = readProduct(sent).entries.map((e) => [e.name, e.group]);
+    expect(groups).toEqual([
+      ["Night Games", "insert"],
+      ["Stadium Lights", "insert"],
+      ["Promo Pack Card", "promo"],
+    ]);
   });
 
   it("sends at most 6 tables, the ones with the most rows", async () => {

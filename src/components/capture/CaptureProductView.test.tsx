@@ -123,6 +123,20 @@ describe("CaptureProductView", () => {
     expect(screen.getByRole("button", { name: "Add 3 sets" })).toBeInTheDocument();
   });
 
+  it("offers a table that matches no marker as Other sets, hidden and unticked", async () => {
+    const user = userEvent.setup();
+    const page = productPage({ inserts: [{ name: "Alpha", sid: "201" }], promos: [{ name: "Mystery One", sid: "205" }, { name: "Mystery Two", sid: "206" }] });
+    // The promo table's marker is missing, as when a page's text is cut short.
+    page.bodyText = "Insert Sets (1) Parallel Sets (9)";
+    renderView({ page });
+    await screen.findByText("Alpha");
+    expect(screen.queryByText("Mystery One")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add 2 sets" })).toBeInTheDocument();
+    await user.click(checkbox("Other sets (2)"));
+    expect(checkbox("Mystery One")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Add 2 sets" })).toBeInTheDocument();
+  });
+
   it("marks sets already in the library and keeps them from being ticked", async () => {
     data.findSetsBySourceRefs.mockResolvedValue(
       new Map([["202", { id: "x", name: "Beta", source_ref: "202" }]]),

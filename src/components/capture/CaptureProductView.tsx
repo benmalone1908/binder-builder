@@ -28,6 +28,7 @@ const OPTIONAL_GROUPS: Array<{ group: EntryGroup; label: string }> = [
   { group: "base_parallel", label: "Base parallels" },
   { group: "auto_relic", label: "Autographs and relics" },
   { group: "promo", label: "Promos" },
+  { group: "other", label: "Other sets" },
 ];
 
 const STATE_TEXT: Record<QueueState, string> = {

@@ -147,6 +147,11 @@ describe("detailsForEntry", () => {
     expect(d.product_line).toBe("Update");
   });
 
+  it("treats an entry of an unrecognised group as an insert named for itself", () => {
+    const d = detailsForEntry("2026 Topps Update", "baseball", entry({ name: "Mystery Cards", group: "other" }), BRANDS);
+    expect(d).toMatchObject({ name: "2026 Topps Update - Mystery Cards", set_type: "insert", insert_set_name: "Mystery Cards" });
+  });
+
   it("files a parallel under its parent insert", () => {
     const d = detailsForEntry(
       "2026 Topps Update",

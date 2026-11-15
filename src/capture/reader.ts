@@ -173,7 +173,7 @@ export function cardsToSave(
   return { cards, leftOut };
 }
 
-export type EntryGroup = "insert" | "insert_parallel" | "base_parallel" | "auto_relic" | "promo";
+export type EntryGroup = "insert" | "insert_parallel" | "base_parallel" | "auto_relic" | "promo" | "other";
 
 export interface ProductEntry {
   name: string;
@@ -218,7 +218,7 @@ export const AUTO_RELIC_WORDS: readonly string[] = [
 
 const AUTO_RELIC = new RegExp(`\\b(?:${AUTO_RELIC_WORDS.join("|")})\\b`, "i");
 
-type Section = "Insert" | "Parallel" | "Promo";
+type Section = "Insert" | "Parallel" | "Promo" | "Other";
 
 // The page labels each table with a heading like "Parallel Sets (61)" but the capture keeps
 // only the text, so a table is matched to its label by how many rows it has.
@@ -243,6 +243,7 @@ export function readProduct(page: PageCapture): CapturedProduct {
   const baseUrl = page.url.replace("/Inserts.", "/Checklist.");
 
   const labels = sectionLabels(page.bodyText);
+  const hasMarkers = labels.length > 0;
   const sections: Array<{ label: Section; entries: RawEntry[] }> = [];
   for (const table of page.tables) {
     const entries: RawEntry[] = [];
@@ -256,7 +257,9 @@ export function readProduct(page: PageCapture): CapturedProduct {
     }
     if (entries.length === 0) continue;
     const at = labels.findIndex((l) => l.count === entries.length);
-    const label = at === -1 ? "Insert" : labels.splice(at, 1)[0].label;
+    // With no markers on the page every table is read as inserts; with markers, a table that
+    // matches none of them is unknown and stays out of the default selection.
+    const label: Section = at !== -1 ? labels.splice(at, 1)[0].label : hasMarkers ? "Other" : "Insert";
     sections.push({ label, entries });
   }
 
@@ -266,6 +269,7 @@ export function readProduct(page: PageCapture): CapturedProduct {
       const entry = { ...e, parent: null };
       if (label === "Parallel") return { ...entry, group: "base_parallel" };
       if (label === "Promo") return { ...entry, group: "promo" };
+      if (label === "Other") return { ...entry, group: "other" };
       if (AUTO_RELIC.test(e.name)) return { ...entry, group: "auto_relic" };
       const parent = insertNames
         .filter((n) => n !== e.name && e.name.startsWith(`${n} `))

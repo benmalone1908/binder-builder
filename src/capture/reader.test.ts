@@ -299,10 +299,10 @@ describe("readProduct", () => {
     expect(by("Night")).toMatchObject({ group: "insert", parent: null });
   });
 
-  it("falls back to an insert when a table's row count matches no marker", () => {
+  it("puts a table in other when the page has markers and its row count matches none", () => {
     const page = productPage({ inserts: [{ name: "A" }], parallels: [{ name: "Gold" }, { name: "Silver" }] });
     page.bodyText = "Insert Sets (1) Parallel Sets (9)";
-    expect(readProduct(page).entries.map((e) => e.group)).toEqual(["insert", "insert", "insert"]);
+    expect(readProduct(page).entries.map((e) => e.group)).toEqual(["insert", "other", "other"]);
   });
 
   it("calls a section with no matching marker an insert section", () => {
