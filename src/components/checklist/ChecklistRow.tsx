@@ -193,7 +193,17 @@ export function ChecklistRow({
           </TableCell>
           <TableCell className="py-1 px-2">
             <div className="flex flex-col">
-              {renderField("player_name", item.player_name, "text-sm font-medium")}
+              <div className="flex items-baseline">
+                {renderField("player_name", item.player_name, "text-sm font-medium")}
+                {item.notes && (
+                  <span
+                    title={item.notes}
+                    className="ml-1.5 max-w-40 truncate text-xs text-muted-foreground"
+                  >
+                    {item.notes}
+                  </span>
+                )}
+              </div>
               {(item.team || canEdit) &&
                 renderField("team", item.team || "—", "text-xs text-muted-foreground")}
             </div>

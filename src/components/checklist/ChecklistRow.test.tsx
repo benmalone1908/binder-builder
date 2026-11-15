@@ -14,6 +14,7 @@ const item: ChecklistItem = {
   display_order: null,
   id: "i1",
   library_set_id: "s1",
+  notes: null,
   parallel: "Gold",
   parallel_print_run: "50",
   player_name: "Mike Trout",
@@ -49,6 +50,30 @@ describe("ChecklistRow", () => {
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("Mike Trout")).toBeInTheDocument();
     expect(screen.getByText("Angels")).toBeInTheDocument();
+  });
+
+  it("shows a card's note beside the player, as plain text", () => {
+    renderRow({ item: { ...item, notes: "RC" } });
+    const note = screen.getByText("RC");
+    expect(note.parentElement).toContainElement(screen.getByText("Mike Trout"));
+    renderRow({ item: { ...item, id: "i2", notes: "<b>VAR</b>" } });
+    expect(screen.getByText("<b>VAR</b>")).toBeInTheDocument();
+  });
+
+  it("adds nothing when the card has no note", () => {
+    renderRow();
+    expect(screen.getByText("Mike Trout").closest("td")).toHaveTextContent(/^Mike TroutAngels$/);
+  });
+
+  it("keeps the note out of the inline edit field", async () => {
+    renderRow({ isAdmin: true, item: { ...item, notes: "RC" } });
+    await userEvent.click(screen.getByText("Mike Trout"));
+    expect(screen.getByRole("textbox")).toHaveValue("Mike Trout");
+  });
+
+  it("does not show the note in the parallel variant", () => {
+    renderRow({ variant: "parallel", item: { ...item, notes: "RC" } });
+    expect(screen.queryByText("RC")).not.toBeInTheDocument();
   });
 
   it("has no edit pencil and no edit mode for non-admins", async () => {
