@@ -70,6 +70,7 @@ async function startRun(user: ReturnType<typeof userEvent.setup>, n = 3) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   data.listBrands.mockResolvedValue(["Sample"]);
   data.findSetsBySourceRefs.mockResolvedValue(new Map());
   data.importCapturedSet.mockResolvedValue({ data: { setId: "new-1", created: true, added: 2, skipped: 0 }, error: null });
@@ -135,6 +136,39 @@ describe("CaptureProductView", () => {
     await user.click(checkbox("Other sets (2)"));
     expect(checkbox("Mystery One")).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Add 2 sets" })).toBeInTheDocument();
+  });
+
+  it("starts 'Also add to my sets' from the remembered choice and remembers a change", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("bindered.captureAddToMine", "true");
+    renderView();
+    const box = await screen.findByRole("checkbox", { name: "Also add to my sets" });
+    expect(box).toBeChecked();
+    await user.click(box);
+    expect(localStorage.getItem("bindered.captureAddToMine")).toBe("false");
+    await user.click(box);
+    expect(localStorage.getItem("bindered.captureAddToMine")).toBe("true");
+  });
+
+  it("starts unticked with nothing remembered", async () => {
+    renderView();
+    expect(await screen.findByRole("checkbox", { name: "Also add to my sets" })).not.toBeChecked();
+  });
+
+  it("still works when storage throws", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    renderView();
+    const box = await screen.findByRole("checkbox", { name: "Also add to my sets" });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    expect(box).toBeChecked();
+    vi.restoreAllMocks();
   });
 
   it("marks sets already in the library and keeps them from being ticked", async () => {

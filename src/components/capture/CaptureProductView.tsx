@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { readProduct, sourceHost, type CapturedProduct, type EntryGroup, type ProductEntry } from "@/capture/reader";
+import { readAddToMine, rememberAddToMine } from "@/capture/add-to-mine";
 import { GAP_MS, runQueue, type QueueDeps, type QueueItem, type QueueResult, type QueueState } from "@/capture/queue";
 import { detailsForBase, detailsForEntry, type SetDetails } from "@/capture/set-details";
 import type { PageCapture } from "@/capture/types";
@@ -137,7 +138,7 @@ function ProductView({
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
   const [shown, setShown] = useState<Partial<Record<EntryGroup, boolean>>>({});
   const [includeVariations, setIncludeVariations] = useState(false);
-  const [addToMine, setAddToMine] = useState(false);
+  const [addToMine, setAddToMine] = useState(readAddToMine);
   const [confirming, setConfirming] = useState(false);
   const [items, setItems] = useState<QueueItem[] | null>(null);
   const [running, setRunning] = useState(false);
@@ -299,7 +300,14 @@ function ProductView({
               <Label htmlFor="product-variations">Include variations</Label>
             </div>
             <div className="flex items-center gap-2">
-              <Checkbox id="product-add-to-mine" checked={addToMine} onCheckedChange={(v) => setAddToMine(v === true)} />
+              <Checkbox
+                id="product-add-to-mine"
+                checked={addToMine}
+                onCheckedChange={(v) => {
+                  setAddToMine(v === true);
+                  rememberAddToMine(v === true);
+                }}
+              />
               <Label htmlFor="product-add-to-mine">Also add to my sets</Label>
             </div>
           </div>

@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { captureStatus, cardsToSave, readChecklist, type CapturedChecklist } from "@/capture/reader";
+import { readAddToMine, rememberAddToMine } from "@/capture/add-to-mine";
 import { detailsFromSetName, type SetDetails } from "@/capture/set-details";
 import type { PageCapture } from "@/capture/types";
 import {
@@ -23,25 +24,6 @@ import { Label } from "@/components/ui/label";
 import { SetDetailsFields } from "@/components/sets/SetDetailsFields";
 import { CaptureCountLine } from "./CaptureCountLine";
 import { CapturedCardsTable } from "./CapturedCardsTable";
-
-const ADD_TO_MINE_KEY = "bindered.captureAddToMine";
-
-// Storage can be blocked or throw; the choice is only a convenience, so a failure means "off".
-function readAddToMine(): boolean {
-  try {
-    return localStorage.getItem(ADD_TO_MINE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function rememberAddToMine(value: boolean) {
-  try {
-    localStorage.setItem(ADD_TO_MINE_KEY, String(value));
-  } catch {
-    // Not remembering the choice is harmless.
-  }
-}
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong");
 
