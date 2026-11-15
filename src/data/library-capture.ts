@@ -17,26 +17,35 @@ export interface ImportResult {
 
 const REF_COLUMNS = "id, name, source_ref";
 
-// Brands only help the reader guess a set's details; a failed lookup just means no guess.
+// An empty list here means "unknown" after a failed lookup, never "no brands exist"; the reader
+// only uses brands to guess a set's details, so no guess is the safe fallback.
 export async function listBrands(): Promise<string[]> {
   const { data, error } = await supabase.from("brands").select("name").order("name");
   if (error || !data) return [];
   return data.map((row) => row.name);
 }
 
+// Keeps the request address short enough for a long product list.
+const REF_CHUNK_SIZE = 200;
+
 export async function findSetsBySourceRefs(refs: string[]): Promise<Map<string, LibraryRef>> {
   const found = new Map<string, LibraryRef>();
-  if (refs.length === 0) return found;
-  const { data, error } = await supabase.from("library_sets").select(REF_COLUMNS).in("source_ref", refs);
-  if (error) throw new Error(error.message);
-  for (const row of data ?? []) {
-    if (row.source_ref) found.set(row.source_ref, row);
+  const unique = [...new Set(refs)];
+  for (let start = 0; start < unique.length; start += REF_CHUNK_SIZE) {
+    const chunk = unique.slice(start, start + REF_CHUNK_SIZE);
+    const { data, error } = await supabase.from("library_sets").select(REF_COLUMNS).in("source_ref", chunk);
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) {
+      if (row.source_ref) found.set(row.source_ref, row);
+    }
   }
   return found;
 }
 
-// Mirrors the library's uniqueness rule, where a missing insert set name is the same as none.
+// Mirrors the library's uniqueness rule, which compares insert_set_name with COALESCE(..., ''):
+// a null, missing or blank insert set name matches rows stored as either null or "".
 export async function findSetByDetails(details: SetDetails): Promise<LibraryRef | null> {
+  const insertName = details.insert_set_name?.trim() ?? "";
   let query = supabase
     .from("library_sets")
     .select(REF_COLUMNS)
@@ -45,14 +54,15 @@ export async function findSetByDetails(details: SetDetails): Promise<LibraryRef 
     .eq("brand", details.brand)
     .eq("product_line", details.product_line)
     .eq("set_type", details.set_type);
-  query = details.insert_set_name === null
-    ? query.is("insert_set_name", null)
-    : query.eq("insert_set_name", details.insert_set_name);
+  query = insertName === ""
+    ? query.or("insert_set_name.is.null,insert_set_name.eq.")
+    : query.eq("insert_set_name", insertName);
   const { data, error } = await query.maybeSingle();
   if (error) throw new Error(error.message);
   return data ?? null;
 }
 
+// null means "unknown" after a failed count, never zero cards; callers must not treat it as an empty set.
 export async function countCardsInSet(setId: string): Promise<number | null> {
   const { count, error } = await supabase
     .from("library_checklist_items")

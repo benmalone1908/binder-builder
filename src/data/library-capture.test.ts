@@ -73,6 +73,14 @@ describe("library capture data layer", () => {
       });
     });
 
+    it("returns an error, not data, when the database function returns nothing", async () => {
+      mock.resolveWith({ data: null });
+      expect(await importCapturedSet(input)).toEqual({
+        data: null,
+        error: { message: "The import returned nothing" },
+      });
+    });
+
     it("returns the error message on failure", async () => {
       mock.resolveWith({ error: { message: "not allowed" } });
       expect(await importCapturedSet(input)).toEqual({ data: null, error: { message: "not allowed" } });
@@ -104,12 +112,79 @@ describe("library capture data layer", () => {
       mock.resolveWith({ error: { message: "boom" } });
       await expect(findSetsBySourceRefs(["1"])).rejects.toThrow("boom");
     });
+
+    it("skips rows with no source_ref", async () => {
+      mock.resolveWith({
+        data: [
+          { id: "a", name: "One", source_ref: null },
+          { id: "b", name: "Two", source_ref: "2" },
+        ],
+      });
+      const result = await findSetsBySourceRefs(["1", "2"]);
+      expect([...result.keys()]).toEqual(["2"]);
+    });
+
+    it("splits 450 refs into chunks of 200 covering each ref once, and merges the rows", async () => {
+      const refs = Array.from({ length: 450 }, (_, i) => String(i));
+      mock.resolveWith({ data: [] });
+      await findSetsBySourceRefs([...refs, "0", "1"]);
+      const sent = mock.calls.filter((c) => c.op === "in").map((c) => c.args[1] as string[]);
+      expect(sent.map((chunk) => chunk.length)).toEqual([200, 200, 50]);
+      expect(sent.flat().sort()).toEqual([...refs].sort());
+    });
+
+    it("merges rows returned for every chunk", async () => {
+      const refs = Array.from({ length: 450 }, (_, i) => String(i));
+      let n = 0;
+      // Each chunk's query resolves with its own row, in call order.
+      const original = mock.client.from.getMockImplementation()!;
+      mock.client.from.mockImplementation((table: string) => {
+        const builder = original(table) as Record<string, unknown>;
+        const row = { id: `id${n}`, name: `Set ${n}`, source_ref: `ref${n}` };
+        n += 1;
+        builder.then = (f: (v: unknown) => unknown) => Promise.resolve({ data: [row], error: null }).then(f);
+        return builder;
+      });
+      try {
+        const result = await findSetsBySourceRefs(refs);
+        expect([...result.keys()].sort()).toEqual(["ref0", "ref1", "ref2"]);
+      } finally {
+        mock.client.from.mockImplementation(original);
+      }
+    });
+
+    it("throws when any chunk fails", async () => {
+      const refs = Array.from({ length: 450 }, (_, i) => String(i));
+      let n = 0;
+      const original = mock.client.from.getMockImplementation()!;
+      mock.client.from.mockImplementation((table: string) => {
+        const builder = original(table) as Record<string, unknown>;
+        const failing = n === 1;
+        n += 1;
+        builder.then = (f: (v: unknown) => unknown) =>
+          Promise.resolve({ data: failing ? null : [], error: failing ? { message: "chunk boom" } : null }).then(f);
+        return builder;
+      });
+      try {
+        await expect(findSetsBySourceRefs(refs)).rejects.toThrow("chunk boom");
+      } finally {
+        mock.client.from.mockImplementation(original);
+      }
+    });
   });
 
   describe("listBrands", () => {
     it("returns brand names", async () => {
       mock.resolveWith({ data: [{ name: "Example" }, { name: "Other" }] });
       expect(await listBrands()).toEqual(["Example", "Other"]);
+    });
+
+    it("reads names from the brands table in name order", async () => {
+      await listBrands();
+      expect(mock.calls).toEqual([
+        { table: "brands", op: "select", args: ["name"] },
+        { table: "brands", op: "order", args: ["name"] },
+      ]);
     });
 
     it("returns [] on error", async () => {
@@ -134,10 +209,29 @@ describe("library capture data layer", () => {
       ]);
     });
 
-    it("matches a null insert_set_name with .is, not .eq", async () => {
+    const NULL_OR_EMPTY = "insert_set_name.is.null,insert_set_name.eq.";
+
+    it("matches a null insert_set_name against null or empty", async () => {
       await findSetByDetails({ ...details, set_type: "base", insert_set_name: null });
-      expect(mock.calls.some((c) => c.op === "is" && c.args[0] === "insert_set_name" && c.args[1] === null)).toBe(true);
+      expect(mock.calls.filter((c) => c.op === "or").map((c) => c.args)).toEqual([[NULL_OR_EMPTY]]);
       expect(mock.calls.some((c) => c.op === "eq" && c.args[0] === "insert_set_name")).toBe(false);
+    });
+
+    it("matches an empty or blank insert_set_name against null or empty", async () => {
+      await findSetByDetails({ ...details, set_type: "base", insert_set_name: "  " });
+      expect(mock.calls.filter((c) => c.op === "or").map((c) => c.args)).toEqual([[NULL_OR_EMPTY]]);
+      expect(mock.calls.some((c) => c.op === "eq" && c.args[0] === "insert_set_name")).toBe(false);
+    });
+
+    it("matches a real insert_set_name with .eq", async () => {
+      await findSetByDetails(details);
+      expect(mock.calls.some((c) => c.op === "or")).toBe(false);
+      expect(mock.calls.some((c) => c.op === "eq" && c.args[0] === "insert_set_name" && c.args[1] === "Stars")).toBe(true);
+    });
+
+    it("reads at most one row with maybeSingle", async () => {
+      await findSetByDetails(details);
+      expect(mock.calls.some((c) => c.op === "maybeSingle")).toBe(true);
     });
 
     it("returns null when nothing matches", async () => {

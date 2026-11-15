@@ -17,6 +17,7 @@ const BUILDER_OPS = [
   "eq",
   "in",
   "is",
+  "or",
   "insert",
   "upsert",
   "update",
