@@ -8,7 +8,19 @@ Applies `20261107000000_storage_admin_write_policies.sql` and `20261107000001_re
 supabase migration list
 ```
 
-Confirm the only migrations with a Local version and no Remote version are the two `20261107*` files above. If anything else is pending, stop: `db push` would apply it too, and this runbook doesn't cover it.
+Run it from a checkout that contains the two `20261107*` files (the `main` branch, or the redesign worktree). Confirm the only migrations with a Local version and no Remote version are those two. If anything else is pending, stop: `db push` would apply it too.
+
+### If every Remote cell is blank
+
+That is what the list showed on 2026-11-15. The live database was built by running the SQL by hand, so Supabase has no record that the 17 older migrations were ever applied, and `db push` would try to run all of them again against tables that already exist. Do not push in that state.
+
+Tell Supabase the older ones are already in place. This only writes the history table; it runs none of the SQL:
+
+```bash
+supabase migration repair --status applied 20260207000000 20260207100000 20260207180000 20260207200000 20260207210000 20260207220000 20260208090000 20260208140000 20260208141000 20260210000000 20260211000000 20260218000001 20260218000002 20260218000003 20260218000004 20260219000001 20260415000000
+```
+
+Then list again. The 17 older rows should now show a Remote version, leaving only the two `20261107*` rows blank.
 
 ## Push
 
