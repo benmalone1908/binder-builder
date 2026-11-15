@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { cardRow, checklistPage } from "@/capture/fixtures";
 import type { PageCapture } from "@/capture/types";
@@ -48,6 +48,10 @@ function renderView(p: PageCapture = page()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // jsdom lacks what the select popup calls when it opens.
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
   localStorage.clear();
   data.listBrands.mockResolvedValue(["Sample"]);
   data.findSetsBySourceRefs.mockResolvedValue(new Map());
@@ -228,6 +232,170 @@ describe("CaptureSetView", () => {
     const broken = { ...page(), tables: null } as unknown as PageCapture;
     renderView(broken);
     expect(screen.getByText("Couldn't read this page.")).toBeInTheDocument();
+  });
+
+  it("does not save a short capture even when the form is submitted directly", async () => {
+    const { container } = renderView(page({ total: 5 }));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(container.querySelector("form")).not.toBeNull());
+    fireEvent.submit(container.querySelector("form")!);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(data.importCapturedSet).not.toHaveBeenCalled();
+  });
+
+  it("does not offer to add missing cards from a short capture", async () => {
+    data.findSetsBySourceRefs.mockResolvedValue(
+      new Map([["501234", { id: "set-9", name: "x", source_ref: "501234" }]]),
+    );
+    renderView(page({ total: 5 }));
+    expect(await screen.findByRole("button", { name: "Add missing cards" })).toBeDisabled();
+  });
+
+  it("shows a new page's own details and saves them, not the previous set's", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderView();
+    await screen.findByText(/complete/);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to library" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Add to library" }));
+    await screen.findByRole("link", { name: "Open in library" });
+
+    const second = checklistPage({
+      url: "https://source.example/Checklist.cfm/sid/502222/2032-Sample-Series-Two",
+      title: "2032 Sample Series Two Baseball Checklist | Sample Database",
+      rows: [cardRow({ number: "7", people: ["Cy Cole"] })],
+    });
+    rerender(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <CaptureSetView page={second} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByLabelText("Name")).toHaveValue("2032 Sample Series Two");
+    expect(screen.queryByRole("link", { name: "Open in library" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to library" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Add to library" }));
+
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(2));
+    const input = data.importCapturedSet.mock.calls[1][0];
+    expect(input.details.name).toBe("2032 Sample Series Two");
+    expect(input.sourceRef).toBe("502222");
+    expect(input.cards.map((c: { card_number: string }) => c.card_number)).toEqual(["7"]);
+  });
+
+  it("keeps the saved state when refreshing my sets fails afterwards", async () => {
+    const user = userEvent.setup();
+    reload.mockRejectedValueOnce(new Error("refresh down"));
+    renderView();
+    await screen.findByText(/complete/);
+    await user.click(screen.getByRole("checkbox", { name: "Also add to my sets" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to library" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Add to library" }));
+    await waitFor(() =>
+      expect(toasts.error).toHaveBeenCalledWith("Added to the library, but your sets couldn't be refreshed. Reload the page to see it."),
+    );
+    expect(screen.getByRole("link", { name: "Open in library" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add to library" })).not.toBeInTheDocument();
+  });
+
+  it("ends in a toast and a usable screen when any part of the lookup throws", async () => {
+    data.findSetsBySourceRefs.mockResolvedValue(
+      new Map([["501234", { id: "set-9", name: "x", source_ref: "501234" }]]),
+    );
+    data.countCardsInSet.mockRejectedValue(new Error("count down"));
+    renderView();
+    expect(await screen.findByText("Already in the library · this capture would add up to 2")).toBeInTheDocument();
+    expect(toasts.error).toHaveBeenCalledWith("count down");
+  });
+
+  it("sends one save for two immediate submits", async () => {
+    let finish: (v: unknown) => void = () => {};
+    data.importCapturedSet.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { container } = renderView();
+    await screen.findByText(/complete/);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to library" })).toBeEnabled());
+    const form = container.querySelector("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(data.importCapturedSet).toHaveBeenCalledTimes(1);
+    finish({ data: { setId: "new-1", created: true, added: 2, skipped: 0 }, error: null });
+    await screen.findByRole("link", { name: "Open in library" });
+  });
+
+  it("does not render the cover image or notes fields", async () => {
+    renderView();
+    await screen.findByLabelText("Name");
+    expect(screen.queryByText("Cover Image")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Optional notes...")).not.toBeInTheDocument();
+  });
+
+  it("blocks any set type but base and insert", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await screen.findByLabelText("Name");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to library" })).toBeEnabled());
+    await user.click(screen.getByRole("combobox", { name: "Type" }));
+    await user.click(await screen.findByRole("option", { name: "Rainbow" }));
+    expect(await screen.findByText("Only base and insert sets can be added this way.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add to library" })).toBeDisabled();
+  });
+
+  it("refreshes the count after adding the missing cards", async () => {
+    const user = userEvent.setup();
+    data.findSetsBySourceRefs.mockResolvedValue(
+      new Map([["501234", { id: "set-9", name: "x", source_ref: "501234" }]]),
+    );
+    data.countCardsInSet.mockResolvedValueOnce(300).mockResolvedValueOnce(302);
+    renderView();
+    await screen.findByText("Already in the library · 300 cards there · this capture would add up to 2");
+    await user.click(screen.getByRole("button", { name: "Add missing cards" }));
+    expect(await screen.findByText("Already in the library · 302 cards there · this capture would add up to 2")).toBeInTheDocument();
+  });
+
+  it("shows a failed add-missing-cards save as a toast and leaves the button usable", async () => {
+    const user = userEvent.setup();
+    data.findSetsBySourceRefs.mockResolvedValue(
+      new Map([["501234", { id: "set-9", name: "x", source_ref: "501234" }]]),
+    );
+    data.importCapturedSet.mockResolvedValue({ data: null, error: { message: "denied" } });
+    renderView();
+    await user.click(await screen.findByRole("button", { name: "Add missing cards" }));
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith("denied"));
+    expect(screen.getByRole("button", { name: "Add missing cards" })).toBeEnabled();
+  });
+
+  it("shows only the first 500 cards and says so", async () => {
+    const many = Array.from({ length: 501 }, (_, i) => cardRow({ number: String(i + 1), people: [`Player ${i + 1}`] }));
+    renderView(page({ rows: many }));
+    expect(await screen.findByText("Showing the first 500 of 501 cards. All of them are saved.")).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(501);
+  });
+
+  it("says 1 card in the success toast for a single card", async () => {
+    const user = userEvent.setup();
+    data.importCapturedSet.mockResolvedValue({ data: { setId: "new-1", created: true, added: 1, skipped: 0 }, error: null });
+    renderView();
+    await screen.findByText(/complete/);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to library" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Add to library" }));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Added 2031 Sample Series One · 1 card"));
+  });
+
+  it("blocks a capture whose pages were never all reported", async () => {
+    renderView(page({ pages: { param: "PageIndex", total: 3, read: 2, failed: [] } }));
+    expect(await screen.findByText("Only 2 of 3 pages were read.")).toHaveAttribute("role", "alert");
+    expect(screen.getByRole("button", { name: "Add to library" })).toBeDisabled();
+  });
+
+  it("blocks saving without a brand when the brand list could not be loaded", async () => {
+    data.listBrands.mockResolvedValue([]);
+    renderView();
+    expect(await screen.findByText("Brand is required")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add to library" })).toBeDisabled();
   });
 
   it("shows a card's player text as text, never as markup", async () => {

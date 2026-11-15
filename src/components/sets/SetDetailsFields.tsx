@@ -25,10 +25,12 @@ interface SetDetailsFieldsProps {
   form: UseFormReturn<SetFormValues>;
   // Names the uploaded cover file after the set when editing; new sets get a random name.
   setId?: string;
+  // For callers that have no cover image or notes to offer.
+  hideExtras?: boolean;
 }
 
 // Must render inside a <Form {...form}> provider.
-export function SetDetailsFields({ form, setId }: SetDetailsFieldsProps) {
+export function SetDetailsFields({ form, setId, hideExtras = false }: SetDetailsFieldsProps) {
   const setType = form.watch("set_type");
   const isMultiYear = setType === "multi_year_insert";
 
@@ -175,37 +177,41 @@ export function SetDetailsFields({ form, setId }: SetDetailsFieldsProps) {
         />
       )}
 
-      <FormField
-        control={form.control}
-        name="cover_image_url"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Cover Image</FormLabel>
-            <FormControl>
-              <CoverImageInput
-                value={field.value || ""}
-                onChange={field.onChange}
-                setId={setId}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+      {!hideExtras && (
+        <>
+          <FormField
+            control={form.control}
+            name="cover_image_url"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Cover Image</FormLabel>
+                <FormControl>
+                  <CoverImageInput
+                    value={field.value || ""}
+                    onChange={field.onChange}
+                    setId={setId}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-      <FormField
-        control={form.control}
-        name="notes"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Notes</FormLabel>
-            <FormControl>
-              <Textarea placeholder="Optional notes..." rows={3} {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+          <FormField
+            control={form.control}
+            name="notes"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Notes</FormLabel>
+                <FormControl>
+                  <Textarea placeholder="Optional notes..." rows={3} {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </>
+      )}
     </>
   );
 }

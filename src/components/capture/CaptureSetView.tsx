@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -60,6 +60,12 @@ function formValuesOf(details: SetDetails): SetFormValues {
   };
 }
 
+const captureFormSchema = setFormSchema.extend({
+  set_type: setFormSchema.shape.set_type.refine((type) => type === "base" || type === "insert", {
+    message: "Only base and insert sets can be added this way.",
+  }),
+});
+
 function detailsOf(values: SetFormValues): SetDetails {
   const insert = values.insert_set_name?.trim() ?? "";
   return {
@@ -68,9 +74,9 @@ function detailsOf(values: SetFormValues): SetDetails {
     sport: values.sport,
     brand: values.brand.trim(),
     product_line: values.product_line.trim(),
-    // The form offers more types than a captured set can be; the database decides what it accepts.
-    set_type: values.set_type as SetDetails["set_type"],
-    insert_set_name: values.set_type === "base" || insert === "" ? null : insert,
+    // The schema has already refused every other type.
+    set_type: values.set_type === "insert" ? "insert" : "base",
+    insert_set_name: values.set_type !== "insert" || insert === "" ? null : insert,
   };
 }
 
@@ -86,7 +92,7 @@ function DetailsForm({
   onSave: (details: SetDetails) => void;
 }) {
   const form = useForm<SetFormValues>({
-    resolver: zodResolver(setFormSchema),
+    resolver: zodResolver(captureFormSchema),
     defaultValues: formValuesOf(defaults),
     mode: "onChange",
   });
@@ -99,9 +105,8 @@ function DetailsForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit((values) => onSave(detailsOf(values)))} className="space-y-4">
-        {/* The cover image and notes are the last two fields; a captured set has neither. */}
-        <div className="space-y-4 [&>*:nth-last-child(-n+2)]:hidden">
-          <SetDetailsFields form={form} />
+        <div className="space-y-4">
+          <SetDetailsFields form={form} hideExtras />
         </div>
         <Button type="submit" disabled={!canSave || !form.formState.isValid || saving}>
           Add to library
@@ -111,33 +116,35 @@ function DetailsForm({
   );
 }
 
-function SetView({ checklist, page }: { checklist: CapturedChecklist; page: PageCapture }) {
+function SetBody({ checklist, page }: { checklist: CapturedChecklist; page: PageCapture }) {
   const { reload } = useMySets();
   const status = useMemo(() => captureStatus(checklist), [checklist]);
   const [includeVariations, setIncludeVariations] = useState(false);
   const [addToMine, setAddToMine] = useState(readAddToMine);
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [savedId, setSavedId] = useState<string | null>(null);
   const { cards, leftOut } = useMemo(() => cardsToSave(checklist, includeVariations), [checklist, includeVariations]);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const brands = await listBrands();
-      const details = detailsFromSetName(checklist.setName, checklist.sport, brands);
+      let details = detailsFromSetName(checklist.setName, checklist.sport, []);
       let existing: LibraryRef | null = null;
+      let count: number | null = null;
       try {
+        details = detailsFromSetName(checklist.setName, checklist.sport, await listBrands());
         if (checklist.sourceRef) {
           existing = (await findSetsBySourceRefs([checklist.sourceRef])).get(checklist.sourceRef) ?? null;
         }
         // Without a brand the details cannot match a stored set.
         if (!existing && details.brand) existing = await findSetByDetails(details);
+        count = existing ? await countCardsInSet(existing.id) : null;
       } catch (error) {
         // The save looks the set up again, so a failed check does not block adding it.
         if (!cancelled) toast.error(messageOf(error));
       }
-      const count = existing ? await countCardsInSet(existing.id) : null;
       if (!cancelled) setLookup({ details, existing, count });
     })();
     return () => {
@@ -146,6 +153,9 @@ function SetView({ checklist, page }: { checklist: CapturedChecklist; page: Page
   }, [checklist]);
 
   async function save(details: SetDetails) {
+    // The buttons are disabled too, but a submit can still arrive another way.
+    if (!status.canSave || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const { data, error } = await importCapturedSet({
@@ -160,11 +170,23 @@ function SetView({ checklist, page }: { checklist: CapturedChecklist; page: Page
         return;
       }
       toast.success(`Added ${details.name} · ${data.added} ${data.added === 1 ? "card" : "cards"}`);
-      if (addToMine) await reload();
+      // Recorded before anything else is awaited, so a failure below cannot bring the form back.
       setSavedId(data.setId);
+      if (addToMine) {
+        try {
+          await reload();
+        } catch {
+          toast.error("Added to the library, but your sets couldn't be refreshed. Reload the page to see it.");
+        }
+      }
+      if (lookup?.existing) {
+        const count = await countCardsInSet(data.setId);
+        setLookup((current) => (current ? { ...current, count } : current));
+      }
     } catch (error) {
       toast.error(messageOf(error));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -233,7 +255,27 @@ function SetView({ checklist, page }: { checklist: CapturedChecklist; page: Page
   );
 }
 
+// Each page that arrives gets its own identity, so a re-capture of the same set also starts clean.
+const pageIds = new WeakMap<PageCapture, number>();
+let nextPageId = 0;
+
+function pageKey(page: PageCapture): string {
+  let id = pageIds.get(page);
+  if (id === undefined) {
+    id = nextPageId++;
+    pageIds.set(page, id);
+  }
+  const ref = /\/sid\/(\d+)/i.exec(page.url)?.[1];
+  return `${ref ?? page.url}#${id}`;
+}
+
+// Keyed so that a second page arriving while the screen stays mounted cannot inherit the first one's
+// saved state, lookup result or form values.
 export function CaptureSetView({ page }: { page: PageCapture }) {
+  return <ReadPage key={pageKey(page)} page={page} />;
+}
+
+function ReadPage({ page }: { page: PageCapture }) {
   // The page came from another site, so a shape this reader cannot follow must not blank the screen.
   const checklist = useMemo(() => {
     try {
@@ -244,5 +286,5 @@ export function CaptureSetView({ page }: { page: PageCapture }) {
   }, [page]);
 
   if (!checklist) return <p>Couldn't read this page.</p>;
-  return <SetView checklist={checklist} page={page} />;
+  return <SetBody checklist={checklist} page={page} />;
 }
