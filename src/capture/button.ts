@@ -12,9 +12,6 @@ const BUTTON_SOURCE = String.raw`(function (APP, VERSION, MSG) {
   var PAUSE_MS = 350;
   var BODY_CAP = 20000;
 
-  // A second click must not leave two listeners answering every request.
-  if (window.__binderedOff) window.__binderedOff();
-
   // Pages fetched in the background are never laid out, so the browser cannot say where a
   // line break falls. Walking the nodes keeps "VAR<br>VAR: Traded" from running together.
   function text(el) {
@@ -207,6 +204,10 @@ const BUTTON_SOURCE = String.raw`(function (APP, VERSION, MSG) {
     return;
   }
 
+  // A second click must not leave two listeners answering every request. Only retire the
+  // earlier button once this click has its window, so a blocked pop-up cannot kill it.
+  if (window.__binderedOff) window.__binderedOff();
+
   var captured = null;
   var appReady = false;
   function trySend() {
@@ -216,11 +217,18 @@ const BUTTON_SOURCE = String.raw`(function (APP, VERSION, MSG) {
   }
 
   startWork();
-  say('reading this page…');
-  readAll(document, location.href)
+  var failure = null;
+  // The page is read before any note is shown, so the note's own text never lands in the
+  // captured page. The promise wrapper turns a synchronous throw into a failure too.
+  new Promise(function (resolve) { resolve(readAll(document, location.href)); })
     .then(function (page) { captured = page; trySend(); })
-    .catch(function () { /* nothing is sent; the screen keeps waiting and the next click tries again */ })
-    .then(endWork);
+    .catch(function (err) { failure = (err && err.message) || 'Could not read this page.'; })
+    .then(endWork)
+    .then(function () {
+      if (!failure) return;
+      say(failure);
+      setTimeout(function () { if (!busy && note.parentNode) note.parentNode.removeChild(note); }, 6000);
+    });
 
   function answerRead(id, address) {
     var target;

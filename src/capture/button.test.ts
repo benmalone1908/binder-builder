@@ -22,21 +22,37 @@ const PAGE_1 = page(
 const PAGE_2 = page(row("3", "Cara Lindqvist") + row("4", "Dev Patel"), `<a href="?PageIndex=1">1</a> <a href="#">2</a>`);
 
 type Posted = Array<{ type: string; [key: string]: unknown }>;
+type Reply = { ok: boolean; status: number; text: () => Promise<string> };
 
-function start(opts: { fetchImpl?: (url: string) => unknown } = {}) {
+const ok = (html: string): Reply => ({ ok: true, status: 200, text: async () => html });
+
+// Every message listener the button adds is tracked so each test can remove them itself,
+// without going through the button's own removal hook (which a test may be checking).
+const listeners: EventListener[] = [];
+
+function start(opts: { html?: string; fetchImpl?: (url: string) => Reply; blocked?: boolean } = {}) {
   document.title = "2025 Sample Series Checklist";
-  document.body.innerHTML = PAGE_1;
+  document.body.innerHTML = opts.html ?? PAGE_1;
   const posted: Posted = [];
   const open = vi
     .spyOn(window, "open")
-    .mockReturnValue({ postMessage: (msg: unknown) => posted.push(msg as never) } as unknown as Window);
-  const fetchMock = vi.fn(
-    async (url: string) =>
-      (opts.fetchImpl?.(url) as object) ?? { ok: true, status: 200, text: async () => PAGE_2 },
-  );
+    .mockReturnValue(
+      opts.blocked ? null : ({ postMessage: (msg: unknown) => posted.push(msg as never) } as unknown as Window),
+    );
+  const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+  const add = window.addEventListener.bind(window);
+  vi.spyOn(window, "addEventListener").mockImplementation(((type: string, fn: EventListener, o?: unknown) => {
+    if (type === "message") listeners.push(fn);
+    add(type, fn, o as never);
+  }) as never);
+  const fetchMock = vi.fn(async (url: string) => (opts.fetchImpl ? opts.fetchImpl(url) : ok(PAGE_2)));
   vi.stubGlobal("fetch", fetchMock);
+  click();
+  return { posted, open, alertSpy, fetchMock };
+}
+
+function click() {
   window.eval(buttonCode(APP));
-  return { posted, open, fetchMock };
 }
 
 function send(origin: string, data: unknown) {
@@ -47,9 +63,12 @@ const cards = (p: PageCapture) => p.tables[0].rows.map((r) => r[0].t);
 
 describe("capture button", () => {
   afterEach(() => {
-    (window as unknown as { __binderedOff?: () => void }).__binderedOff?.();
+    for (const fn of listeners.splice(0)) window.removeEventListener("message", fn);
+    (window as unknown as { __binderedOff?: null }).__binderedOff = null;
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    history.replaceState(null, "", "/");
     document.body.innerHTML = "";
   });
 
@@ -82,6 +101,51 @@ describe("capture button", () => {
     expect(sent.headings).toEqual(["2025 Sample Series"]);
   });
 
+  it("joins in page order when started from a middle page", async () => {
+    history.replaceState(null, "", "/list?PageIndex=2");
+    const pager = [1, 2, 3].map((n) => `<a href="?PageIndex=${n}">${n}</a>`).join(" ");
+    const byPage = (n: number) => page(row(`${n}a`, "P") + row(`${n}b`, "Q"), pager);
+    const { posted } = start({
+      html: byPage(2),
+      fetchImpl: (url) => ok(byPage(Number(new URL(url).searchParams.get("PageIndex")))),
+    });
+    send(APP, { type: MSG.ready });
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    const sent = posted[0].page as PageCapture;
+    expect(cards(sent)).toEqual(["1a", "1b", "2a", "2b", "3a", "3b"]);
+    expect(sent.pages).toEqual({ param: "PageIndex", total: 3, read: 3, failed: [] });
+  });
+
+  it("never reads more than 60 pages however far the pager points", async () => {
+    vi.useFakeTimers();
+    const pager = `<a href="?PageIndex=1">1</a> <a href="?PageIndex=500">500</a>`;
+    const { posted, fetchMock } = start({
+      html: page(row("1", "P") + row("2", "Q"), pager),
+      fetchImpl: () => ok(page(row("9", "P") + row("8", "Q"), "")),
+    });
+    send(APP, { type: MSG.ready });
+    await vi.advanceTimersByTimeAsync(60 * 350);
+    expect(posted).toHaveLength(1);
+    const sent = posted[0].page as PageCapture;
+    expect(sent.pages).toMatchObject({ total: 60, read: 60 });
+    expect(fetchMock).toHaveBeenCalledTimes(59);
+  });
+
+  it("waits 350 ms between page fetches", async () => {
+    vi.useFakeTimers();
+    const pager = [1, 2, 3].map((n) => `<a href="?PageIndex=${n}">${n}</a>`).join(" ");
+    const { fetchMock } = start({
+      html: page(row("1", "P") + row("2", "Q"), pager),
+      fetchImpl: () => ok(page(row("9", "P") + row("8", "Q"), "")),
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("reports a page it could not read", async () => {
     const { posted } = start({ fetchImpl: () => ({ ok: false, status: 503, text: async () => "" }) });
     send(APP, { type: MSG.ready });
@@ -112,9 +176,7 @@ describe("capture button", () => {
 
   it("reads a same-site address and answers with the same id", async () => {
     const other = page(row("9", "Eli Haddad") + row("10", "Fay Moreau"), "");
-    const { posted, fetchMock } = start({
-      fetchImpl: (url) => ({ ok: true, status: 200, text: async () => (url.includes("/other") ? other : PAGE_2) }),
-    });
+    const { posted, fetchMock } = start({ fetchImpl: (url) => ok(url.includes("/other") ? other : PAGE_2) });
     send(APP, { type: MSG.read, id: "r2", url: "/other" });
     await vi.waitFor(() => expect(posted.some((m) => m.type === MSG.set)).toBe(true));
     const reply = posted.find((m) => m.type === MSG.set)!;
@@ -130,17 +192,79 @@ describe("capture button", () => {
     expect(posted.find((m) => m.type === MSG.error)).toMatchObject({ id: "r3" });
   });
 
-  it("sends no html and caps the body text", async () => {
-    document.title = "x";
-    const { posted } = start();
-    document.body.innerHTML = page(row("1", "Ana Rivera") + row("2", "Ben Okafor"), "") + `<p>${"word ".repeat(10000)}</p>`;
-    window.eval(buttonCode(APP));
+  it("sends no html and caps the body text at exactly 20,000 characters", async () => {
+    const { posted } = start({
+      html: page(row("1", "Ana Rivera") + row("2", "Ben Okafor"), "") + `<p>${"word ".repeat(10000)}</p>`,
+    });
     send(APP, { type: MSG.ready });
-    await vi.waitFor(() => expect(posted.length).toBeGreaterThan(0));
-    const sent = posted[posted.length - 1].page as PageCapture;
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    const sent = posted[0].page as PageCapture;
     expect(sent).not.toHaveProperty("html");
-    expect(sent.bodyText.length).toBeLessThanOrEqual(20000);
-    expect(sent.bodyText.length).toBeGreaterThan(19000);
+    expect(sent.bodyText).toHaveLength(20000);
+  });
+
+  it("sends at most 6 tables, the ones with the most rows", async () => {
+    const tables = Array.from({ length: 8 }, (_, i) => {
+      const rows = Array.from({ length: i + 1 }, (_, r) => `<tr><td>a${r}</td><td>b${r}</td></tr>`).join("");
+      return `<table>${rows}</table>`;
+    }).join("");
+    const { posted } = start({ html: tables });
+    send(APP, { type: MSG.ready });
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    const sent = posted[0].page as PageCapture;
+    expect(sent.tables.map((t) => t.leafRows)).toEqual([8, 7, 6, 5, 4, 3]);
+  });
+
+  it("sends only the first 6 headings", async () => {
+    const headings = Array.from({ length: 9 }, (_, i) => `<h${(i % 4) + 1}>Heading ${i + 1}</h${(i % 4) + 1}>`).join("");
+    const { posted } = start({ html: headings + page(row("1", "P") + row("2", "Q"), "") });
+    send(APP, { type: MSG.ready });
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    const sent = posted[0].page as PageCapture;
+    expect(sent.headings).toEqual(["Heading 1", "Heading 2", "Heading 3", "Heading 4", "Heading 5", "Heading 6"]);
+  });
+
+  it("keeps its own corner note out of the captured page text", async () => {
+    const { posted } = start();
+    send(APP, { type: MSG.ready });
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect((posted[0].page as PageCapture).bodyText).not.toContain("Bindered");
+  });
+
+  it("alerts and posts nothing when the pop-up is blocked", async () => {
+    const { posted, alertSpy, fetchMock } = start({ blocked: true });
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][0]).toContain("blocked");
+    send(APP, { type: MSG.ready });
+    send(APP, { type: MSG.read, id: "r", url: "https://elsewhere.example/x" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(posted).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers each request once after a second click", () => {
+    const { posted } = start();
+    click();
+    send(APP, { type: MSG.read, id: "r1", url: "https://elsewhere.example/x" });
+    expect(posted.filter((m) => m.type === MSG.error)).toHaveLength(1);
+  });
+
+  it("keeps the first button working when a second click is blocked", () => {
+    const { posted, open, alertSpy } = start();
+    open.mockReturnValue(null);
+    click();
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    send(APP, { type: MSG.read, id: "r1", url: "https://elsewhere.example/x" });
+    expect(posted.filter((m) => m.type === MSG.error)).toHaveLength(1);
+  });
+
+  it("shows a failed first read in the corner note as plain text", async () => {
+    vi.spyOn(document, "querySelectorAll").mockImplementation(() => {
+      throw new Error("<b>boom</b>");
+    });
+    start();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Bindered: <b>boom</b>"));
+    expect(document.body.querySelector("b")).toBeNull();
   });
 
   it("builds a bookmark address that carries the code unchanged", () => {
