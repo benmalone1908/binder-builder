@@ -82,6 +82,23 @@ describe("readChecklist", () => {
     expect(c.notes).toBeNull();
   });
 
+  it("reads notes and the variation flag on a card with no person", () => {
+    const [c] = read({ number: "9b", after: "Harbor Gulls Team Card VAR VAR: Traded variation", teams: ["Harbor Gulls"] }).cards;
+    expect(c.player_name).toBe("Harbor Gulls Team Card");
+    expect(c.notes).toBe("VAR: Traded variation");
+    expect(c.variation).toBe(true);
+    const [rc] = read({ number: "9c", after: "Harbor Gulls Team Card RC" }).cards;
+    expect(rc).toMatchObject({ player_name: "Harbor Gulls Team Card", notes: "RC", variation: false });
+  });
+
+  it("does not count a flagged team card toward the listed total, but counts a plain one", () => {
+    const out = read(
+      { number: "9", after: "Harbor Gulls Team Card" },
+      { number: "9b", after: "Harbor Gulls Team Card VAR" },
+    );
+    expect(captureStatus(out).listed).toBe(1);
+  });
+
   it("joins two people on one card", () => {
     const [c] = read({ number: "5", people: ["Ada Vale", "Bo Tran"], teams: ["Harbor Gulls", "Lake Owls"] }).cards;
     expect(c.player_name).toBe("Ada Vale / Bo Tran");
@@ -143,6 +160,17 @@ describe("captureStatus", () => {
     expect(s).toMatchObject({ expected: null, short: 0, complete: false, canSave: true });
   });
 
+  it("cannot be saved when fewer pages were read than the set has, even with none marked failed", () => {
+    const pages = { param: "PageIndex", total: 3, read: 2, failed: [] };
+    const s = captureStatus(checklist({ cards: cards(350), expectedTotal: 350, pages }));
+    expect(s).toMatchObject({ complete: false, canSave: false });
+  });
+
+  it("allows saving more cards than the stated total", () => {
+    const s = captureStatus(checklist({ cards: cards(352), expectedTotal: 350 }));
+    expect(s).toMatchObject({ listed: 352, short: 0, complete: false, canSave: true });
+  });
+
   it("cannot save an empty capture", () => {
     expect(captureStatus(checklist({ cards: [], expectedTotal: null })).canSave).toBe(false);
   });
@@ -165,6 +193,12 @@ describe("cardsToSave", () => {
   it("keeps a variation with its own number and leaves out one sharing number and player", () => {
     const out = cardsToSave(checklist({ cards }), true);
     expect(out.cards.map((c) => c.card_number)).toEqual(["1", "2", "2b"]);
+    expect(out.leftOut).toBe(1);
+  });
+
+  it("ignores case and surrounding whitespace in the card number when matching", () => {
+    const out = cardsToSave(checklist({ cards: [card("2b", "Bo Tran"), card(" 2B ", "Bo Tran", true)] }), true);
+    expect(out.cards).toHaveLength(1);
     expect(out.leftOut).toBe(1);
   });
 });
@@ -229,6 +263,20 @@ describe("readProduct", () => {
     const q = readProduct(productPage({ inserts: [{ name: "Sample Auto Book" }] }));
     expect(q.entries[0].group).toBe("auto_relic");
     expect(AUTO_RELIC_WORDS).toContain("relics");
+  });
+
+  it("only treats a longer name as a parallel when the shorter one plus a space prefixes it", () => {
+    const p = readProduct(productPage({ inserts: [{ name: "Night" }, { name: "Night Games" }, { name: "Nightfall" }] }));
+    const by = (n: string) => p.entries.find((e) => e.name === n)!;
+    expect(by("Night Games")).toMatchObject({ group: "insert_parallel", parent: "Night" });
+    expect(by("Nightfall")).toMatchObject({ group: "insert", parent: null });
+    expect(by("Night")).toMatchObject({ group: "insert", parent: null });
+  });
+
+  it("falls back to an insert when a table's row count matches no marker", () => {
+    const page = productPage({ inserts: [{ name: "A" }], parallels: [{ name: "Gold" }, { name: "Silver" }] });
+    page.bodyText = "Insert Sets (1) Parallel Sets (9)";
+    expect(readProduct(page).entries.map((e) => e.group)).toEqual(["insert", "insert", "insert"]);
   });
 
   it("calls a section with no matching marker an insert section", () => {

@@ -53,10 +53,20 @@ function readRow(row: CaptureCell[]): CapturedCard | null {
   const teams = linkTexts(TEAM_LINK);
 
   const subjectText = subjectCell?.t ?? "";
-  const name = people.length > 0 ? people.join(" / ") : subjectText;
+  let name = people.join(" / ");
+  let notesText = subjectText;
+  if (people.length === 0) {
+    // With no person link the cell reads "<name> <flags> <description>"; the name is whatever
+    // comes before the first flag (never the first word, so "NY Yankees" keeps its "NY").
+    const words = subjectText.split(/\s+/).filter(Boolean);
+    const flagAt = words.findIndex((w, i) => i > 0 && (FLAG.test(w.replace(/,$/, "")) || /^[A-Z]{2,4}:/.test(w)));
+    const nameWords = flagAt === -1 ? words : words.slice(0, flagAt);
+    name = nameWords.join(" ");
+    notesText = words.slice(nameWords.length).join(" ");
+  }
   if (!name) return null;
 
-  const { notes, variation } = people.length > 0 ? readNotes(subjectText, people) : { notes: null, variation: false };
+  const { notes, variation } = readNotes(notesText, people);
   return { card_number: number, player_name: name, team: teams.length > 0 ? teams.join(" / ") : null, notes, variation };
 }
 
@@ -119,6 +129,8 @@ export function captureStatus(checklist: CapturedChecklist): CaptureStatus {
   const variations = checklist.cards.length - listed;
   const expected = checklist.expectedTotal;
   const failedPages = checklist.pages.failed;
+  // A page the button never reported on is as bad as one it reported failing.
+  const allRead = failedPages.length === 0 && checklist.pages.read >= checklist.pages.total;
   const short = expected === null ? 0 : Math.max(0, expected - listed);
   return {
     listed,
@@ -126,8 +138,8 @@ export function captureStatus(checklist: CapturedChecklist): CaptureStatus {
     expected,
     short,
     failedPages,
-    complete: expected !== null && listed === expected && failedPages.length === 0,
-    canSave: listed > 0 && short === 0 && failedPages.length === 0,
+    complete: expected !== null && listed === expected && allRead,
+    canSave: listed > 0 && short === 0 && allRead,
   };
 }
 
