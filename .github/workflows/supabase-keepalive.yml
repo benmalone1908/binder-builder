@@ -1,0 +1,31 @@
+name: Supabase keep-alive
+
+# Free-tier Supabase projects pause after 7 days without activity. Two pings a
+# week keeps the longest quiet gap at four days.
+on:
+  schedule:
+    - cron: "23 14 * * 1,4" # Mondays and Thursdays, 14:23 UTC
+  workflow_dispatch: # lets the ping be run by hand from the Actions tab
+
+permissions:
+  contents: read
+  actions: write # needed only for the re-enable step below
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ping Supabase
+        run: node scripts/supabase-keepalive.mjs
+
+      # GitHub switches off scheduled workflows in public repos after 60 days with no
+      # repo activity, which is exactly when this ping matters most. Re-enabling the
+      # workflow on every run keeps the schedule alive through long quiet stretches.
+      - name: Keep this schedule enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/supabase-keepalive.yml/enable"
