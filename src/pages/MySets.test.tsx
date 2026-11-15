@@ -33,7 +33,7 @@ function renderAt(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/" element={<MySets />} />
+        <Route path="/sets" element={<MySets />} />
         <Route path="/sets/:id" element={<MySets />} />
       </Routes>
       <LocationProbe />
@@ -74,7 +74,7 @@ describe("MySets", () => {
   });
 
   it("shows the collection overview when nothing is selected", () => {
-    renderAt("/");
+    renderAt("/sets");
     expect(screen.getByRole("group", { name: "Cards" })).toBeInTheDocument();
   });
 
@@ -95,7 +95,7 @@ describe("MySets", () => {
       ],
       statusMap: new Map([["i1", { status: "owned", serial_owned: null, updated_at: "2026-11-01T00:00:00Z" }]]),
     };
-    renderAt("/");
+    renderAt("/sets");
     await userEvent.click(screen.getByRole("button", { name: /have$/ }));
     await userEvent.click(within(screen.getByRole("dialog")).getByText(/#1 Aaron Judge/));
     expect(screen.getByTestId("location")).toHaveTextContent("/sets/s1");
@@ -103,7 +103,7 @@ describe("MySets", () => {
   });
 
   it("selecting a row updates the URL and right pane, keeping the left filter", async () => {
-    renderAt("/");
+    renderAt("/sets");
     await userEvent.type(screen.getByPlaceholderText("Filter sets"), "bow");
     // The overview's set grid also shows "Bowman"; click the left-pane row.
     await userEvent.click(within(screen.getByRole("complementary")).getByText("Bowman"));
@@ -120,15 +120,15 @@ describe("MySets", () => {
     expect(mock.calls).toContainEqual({ table: "library_sets", op: "eq", args: ["id", "unknown-id"] });
   });
 
-  it("deep link to a set missing from the library returns to /", async () => {
+  it("deep link to a set missing from the library returns to All sets", async () => {
     mock.resolveFor("library_sets", { data: null });
     renderAt("/sets/gone");
     expect(await screen.findByRole("group", { name: "Cards" })).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/sets$/);
   });
 
   it("persists the collapsed pane flag", async () => {
-    renderAt("/");
+    renderAt("/sets");
     await userEvent.click(screen.getByRole("button", { name: "Collapse set list" }));
     expect(localStorage.getItem("bindered.setPaneCollapsed")).toBe("true");
     expect(screen.getByRole("button", { name: "Expand set list" })).toBeInTheDocument();

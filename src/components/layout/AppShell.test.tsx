@@ -39,9 +39,12 @@ const renderShell = (path = "/") =>
 describe("AppShell", () => {
   beforeEach(() => setAuth());
 
-  it("renders My Sets and Library links plus children, slot, email", () => {
+  it("renders Home, All sets and Library links plus children, slot, email", () => {
     renderShell();
-    expect(screen.getByRole("link", { name: "My Sets" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "All sets" })).toHaveAttribute("href", "/sets");
+    expect(screen.getByRole("link", { name: "All sets" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/library");
     expect(screen.getByText("page body")).toBeInTheDocument();
     expect(screen.getByText("slot")).toBeInTheDocument();
@@ -61,9 +64,10 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 
-  it("marks My Sets active on /sets/* but not Library", () => {
+  it("marks All sets active on /sets and /sets/*, but not Home or Library", () => {
     renderShell("/sets/abc");
-    expect(screen.getByRole("link", { name: "My Sets" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "All sets" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Library" })).not.toHaveAttribute("aria-current");
   });
 

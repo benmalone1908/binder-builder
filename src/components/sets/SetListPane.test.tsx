@@ -65,12 +65,27 @@ describe("SetListPane", () => {
     expect(screen.getByText("Rookie Rainbow")).toBeInTheDocument();
   });
 
-  it("tags base sets on the name line and gives no row a second line", () => {
+  it("says a product once and names each set under it by what differs", () => {
+    const product = [
+      makeSet({ id: "p1", name: "2025 Topps Series 1", year: 2025 }),
+      makeSet({
+        id: "p2",
+        name: "2025 Topps Series 1 - Stars of MLB",
+        year: 2025,
+        set_type: "insert",
+        insert_set_name: "Stars of MLB",
+      }),
+      makeSet({ id: "p3", name: "2025 Stadium Club", year: 2025 }),
+    ];
+    mySets.value.sets = product;
+    mySets.value.statsMap = new Map(product.map((s) => [s.id, makeStats(10, 5)]));
     renderPane();
-    // s1 and s2 are base sets in the fixture; the rainbow is not.
-    expect(screen.getAllByTitle("Base set")).toHaveLength(2);
-    expect(screen.queryByText("Prospects")).not.toBeInTheDocument();
-    expect(screen.queryByText("Rainbow")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Topps Series 1")).toHaveLength(1);
+    expect(screen.getByText("Base")).toBeInTheDocument();
+    expect(screen.getByText("Stars of MLB")).toBeInTheDocument();
+    // A product with one set stays a single row carrying its own name.
+    expect(screen.getByText("Stadium Club")).toBeInTheDocument();
+    expect(screen.queryByText(/2025 Topps Series 1/)).not.toBeInTheDocument();
   });
 
   it("shows a quiet percent per row, and a check for a completed set", () => {

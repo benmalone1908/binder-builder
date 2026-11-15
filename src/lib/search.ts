@@ -46,7 +46,10 @@ export function searchCards(
       set.name,
       set.brand,
       set.product_line,
+      set.insert_set_name,
       String(set.year),
+      // A multi-year card's own year, so "skenes 2026" finds it inside a set filed under another year.
+      item.year === null ? null : String(item.year),
     ]);
     if (!matches) continue;
 

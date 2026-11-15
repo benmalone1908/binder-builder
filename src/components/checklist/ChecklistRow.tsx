@@ -1,3 +1,4 @@
+import { imageSearchUrl } from "@/lib/image-search";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -31,12 +32,6 @@ export interface ChecklistRowProps {
   dragHandle?: ReactNode;
   // Set-level words (year, brand, product line) that make the image search find this exact card.
   imageSearchContext?: string;
-}
-
-function imageSearchUrl(item: ChecklistItem, context?: string): string {
-  const parts = [context || item.year, item.player_name, item.parallel, `#${item.card_number}`, "baseball card"];
-  const query = parts.filter(Boolean).join(" ");
-  return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`;
 }
 
 export function ChecklistRow({

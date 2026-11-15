@@ -16,11 +16,12 @@ export function setNameInYearGroup(set: { name: string }, groupYear: number): st
   return stripped.length > 0 ? stripped : set.name;
 }
 
-// Single-line label for a set in a list. Most set names already include their
-// insert name ("Topps Series 1 - Stars of MLB"); it is appended only when missing,
-// so dropping the old second line never hides which insert a row is.
+// Single-line label for a set in a list. Names normally read "Product - Insert", and the
+// part after the dash can differ from the insert family ("1989" in the 35th Anniversary run),
+// so the insert name is appended only when the name does not single out an insert at all.
 export function setRowName(set: { name: string; insert_set_name: string | null }, groupYear?: number): string {
   const name = groupYear === undefined ? set.name : setNameInYearGroup(set, groupYear);
   const insert = set.insert_set_name?.trim();
-  return insert && !name.toLowerCase().includes(insert.toLowerCase()) ? `${name} - ${insert}` : name;
+  if (!insert || name.includes(" - ") || name.toLowerCase().includes(insert.toLowerCase())) return name;
+  return `${name} - ${insert}`;
 }

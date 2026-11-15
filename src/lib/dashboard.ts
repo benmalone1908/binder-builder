@@ -105,3 +105,36 @@ export function pendingCards(
 export function recentlyAddedSets(sets: MySet[], n = 5): MySet[] {
   return [...sets].sort((a, b) => b.added_at.localeCompare(a.added_at)).slice(0, n);
 }
+
+export interface WorkedSet {
+  set: MySet;
+  remaining: number;
+  lastTouched: string;
+}
+
+// "Working on" is inferred rather than flagged: the open sets with the most recent
+// status change come first, so a set picked up on a rainy day rises without any upkeep.
+export function recentlyWorkedSets(
+  sets: MySet[],
+  items: LiteItem[],
+  statusMap: Map<string, UserStatus>,
+  statsMap: StatsMap,
+  n = 5,
+): WorkedSet[] {
+  const lastTouched = new Map<string, string>();
+  for (const item of items) {
+    const entry = statusMap.get(item.id);
+    if (!entry) continue;
+    const prev = lastTouched.get(item.library_set_id);
+    if (!prev || entry.updated_at > prev) lastTouched.set(item.library_set_id, entry.updated_at);
+  }
+
+  const worked: WorkedSet[] = [];
+  for (const set of sets) {
+    const stats = statsMap.get(set.id) ?? EMPTY;
+    const remaining = stats.total - stats.owned;
+    if (remaining <= 0) continue;
+    worked.push({ set, remaining, lastTouched: lastTouched.get(set.id) ?? set.added_at });
+  }
+  return worked.sort((a, b) => b.lastTouched.localeCompare(a.lastTouched)).slice(0, n);
+}

@@ -5,6 +5,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { MySetsProvider } from "@/contexts/MySetsContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
+import Home from "./pages/Home";
 import MySets from "./pages/MySets";
 import { FindCard } from "@/components/search/FindCard";
 import Library from "./pages/Library";
@@ -29,8 +30,19 @@ const App = () => (
           <Route path="/subscription" element={<SubscriptionRequired />} />
 
           {/* Protected routes */}
+          {/* Home's own search is the page, so the header search would only repeat it. */}
           <Route
             path="/"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <Home />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/sets"
             element={
               <ProtectedRoute>
                 <AppShell fullBleed headerSlot={<FindCard />}>

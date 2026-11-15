@@ -25,8 +25,8 @@ export function AppShell({ children, headerSlot, fullBleed = false }: AppShellPr
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  // Set detail pages belong to My Sets, which NavLink's own matching can't express.
-  const mySetsActive = pathname === "/" || pathname.startsWith("/sets");
+  // Set detail pages belong to All sets, which NavLink's own matching can't express.
+  const allSetsActive = pathname === "/sets" || pathname.startsWith("/sets/");
 
   const trialDaysRemaining = useMemo(() => {
     if (!profile) return null;
@@ -46,13 +46,16 @@ export function AppShell({ children, headerSlot, fullBleed = false }: AppShellPr
       <header className="flex h-14 shrink-0 items-center gap-6 border-b px-4">
         <img src="/image.png" alt="Bindered logo" className="h-8" />
         <nav className="flex items-center gap-1">
+          <NavLink to="/" end className={({ isActive }) => navLinkClass(isActive)}>
+            Home
+          </NavLink>
           {/* Plain Link: NavLink only sets aria-current from its own route matching, which can't cover /sets/*. */}
           <Link
-            to="/"
-            aria-current={mySetsActive ? "page" : undefined}
-            className={navLinkClass(mySetsActive)}
+            to="/sets"
+            aria-current={allSetsActive ? "page" : undefined}
+            className={navLinkClass(allSetsActive)}
           >
-            My Sets
+            All sets
           </Link>
           <NavLink to="/library" className={({ isActive }) => navLinkClass(isActive)}>
             Library

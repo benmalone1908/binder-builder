@@ -66,7 +66,7 @@ export default function MySets() {
       <SetNotInCollection
         setId={selectedId}
         onAdded={() => void reload()}
-        onMissing={() => navigate("/", { replace: true })}
+        onMissing={() => navigate("/sets", { replace: true })}
       />
     );
   }

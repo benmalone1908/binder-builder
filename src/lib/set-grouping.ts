@@ -1,6 +1,7 @@
 import type { Tables } from "@/integrations/supabase/types";
 import type { MySet, SetStats } from "@/lib/types";
-import { isStandaloneType } from "@/lib/set-types";
+import { SET_TYPE_LABELS, isStandaloneType } from "@/lib/set-types";
+import { setNameInYearGroup, setRowName } from "@/lib/set-display";
 import type { Sport } from "@/lib/sports";
 
 type LibrarySet = Tables<"library_sets">;
@@ -112,4 +113,54 @@ export function collectionSummary(sets: MySet[], statsMap: Map<string, SetStats>
   }
   const pct = total > 0 ? Math.round((owned / total) * 100) : 0;
   return `${pct}% · ${owned} / ${total} · ${pending} pending`;
+}
+
+export interface ProductRow<T extends LibrarySet = MySet> {
+  set: T;
+  label: string;
+}
+
+export interface ProductGroup<T extends LibrarySet = MySet> {
+  key: string;
+  // null when the product has a single set: the row then carries the whole name.
+  label: string | null;
+  rows: ProductRow<T>[];
+}
+
+const PRODUCT_SEPARATOR = " - ";
+
+// Set names follow "Product - Insert" ("Topps Series 1 - Stars of MLB"). Grouping on the
+// part before the dash shows the product once and lets each row say only what differs.
+export function groupSetsByProduct<T extends LibrarySet>(sets: T[], groupYear?: number): ProductGroup<T>[] {
+  const buckets = new Map<string, { product: string; members: Array<{ set: T; suffix: string | null }> }>();
+  for (const set of sets) {
+    const name = groupYear === undefined ? set.name : setNameInYearGroup(set, groupYear);
+    const at = name.indexOf(PRODUCT_SEPARATOR);
+    const product = at === -1 ? name : name.slice(0, at);
+    const suffix = at === -1 ? null : name.slice(at + PRODUCT_SEPARATOR.length);
+    const key = product.toLowerCase();
+    let bucket = buckets.get(key);
+    if (!bucket) buckets.set(key, (bucket = { product, members: [] }));
+    bucket.members.push({ set, suffix });
+  }
+
+  return [...buckets.entries()]
+    .sort(([, a], [, b]) => a.product.localeCompare(b.product))
+    .map(([key, { product, members }]) => {
+      if (members.length === 1) {
+        const { set } = members[0];
+        return { key, label: null, rows: [{ set, label: setRowName(set, groupYear) }] };
+      }
+      const rows = members
+        .map(({ set, suffix }) => ({
+          set,
+          label: suffix ?? (set.insert_set_name?.trim() || SET_TYPE_LABELS[set.set_type]),
+        }))
+        // The base set leads its product; the inserts follow alphabetically.
+        .sort(
+          (a, b) =>
+            Number(b.set.set_type === "base") - Number(a.set.set_type === "base") || a.label.localeCompare(b.label),
+        );
+      return { key, label: product, rows };
+    });
 }

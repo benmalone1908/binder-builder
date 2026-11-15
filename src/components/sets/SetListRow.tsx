@@ -1,8 +1,6 @@
 import { Check, MoreVertical } from "lucide-react";
 import type { MySet, SetStats } from "@/lib/types";
-import { setRowName } from "@/lib/set-display";
 import { cn } from "@/lib/utils";
-import { BaseSetTag } from "@/components/sets/BaseSetTag";
 import { AddToCollectionMenu } from "@/components/collections/AddToCollectionMenu";
 import {
   DropdownMenu,
@@ -22,8 +20,10 @@ interface SetListRowProps {
   onSelect(id: string): void;
   onAction(action: SetRowAction, set: MySet): void;
   onManageCollections?: () => void;
-  /** Year of the heading this row sits under; a matching leading year is dropped from the name. */
-  groupYear?: number;
+  /** What the row is called here: the whole name, or just what differs under a product heading. */
+  label: string;
+  /** Sits under a product heading, so it is set in from the left. */
+  nested?: boolean;
 }
 
 export function SetListRow({
@@ -34,11 +34,11 @@ export function SetListRow({
   onSelect,
   onAction,
   onManageCollections,
-  groupYear,
+  label,
+  nested = false,
 }: SetListRowProps) {
   const percentage = stats?.percentage ?? 0;
   const complete = !!stats && stats.total > 0 && stats.owned === stats.total;
-  const displayName = setRowName(set, groupYear);
 
   return (
     <div
@@ -51,12 +51,9 @@ export function SetListRow({
         type="button"
         onClick={() => onSelect(set.id)}
         aria-current={selected ? "true" : undefined}
-        className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
+        className={cn("flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 text-left", nested ? "pl-5" : "pl-2")}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-1.5">
-          <span className="truncate text-sm font-medium">{displayName}</span>
-          {set.set_type === "base" && <BaseSetTag selected={selected} />}
-        </span>
+        <span className={cn("min-w-0 flex-1 truncate text-sm", !nested && "font-medium")}>{label}</span>
         {/* A quiet number instead of a bar: a bar under every row made the list read as stripes. */}
         {complete ? (
           <Check

@@ -3,7 +3,15 @@ import { Link, useNavigate } from "react-router-dom";
 import { Settings2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMySets } from "@/contexts/MySetsContext";
-import { collectionSummary, filterSets, groupSetsByCollection, groupSetsByYear, type GroupBy } from "@/lib/set-grouping";
+import {
+  collectionSummary,
+  filterSets,
+  groupSetsByCollection,
+  groupSetsByProduct,
+  groupSetsByYear,
+  type GroupBy,
+} from "@/lib/set-grouping";
+import { setRowName } from "@/lib/set-display";
 import type { MySet } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -45,13 +53,30 @@ export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: 
       : groupSetsByYear(visible);
   }, [sets, statsMap, search, effectiveGroupBy, collections, joins]);
 
+  function renderRow(set: MySet, label: string, nested: boolean) {
+    return (
+      <SetListRow
+        key={set.id}
+        set={set}
+        label={label}
+        nested={nested}
+        stats={statsMap.get(set.id)}
+        selected={set.id === selectedId}
+        isAdmin={isAdmin}
+        onSelect={onSelect}
+        onAction={(action, s) => setDialog({ action, set: s })}
+        onManageCollections={() => setManageOpen(true)}
+      />
+    );
+  }
+
   function closeDialog(open: boolean) {
     if (!open) setDialog(null);
   }
 
   function handleGone(setId: string) {
     void reload();
-    if (setId === selectedId) navigate("/");
+    if (setId === selectedId) navigate("/sets");
   }
 
   return (
@@ -127,19 +152,18 @@ export function SetListPane({ selectedId, onSelect, groupBy, onGroupByChange }: 
               )}
             </h3>
             <div className="space-y-0.5">
-              {group.sets.map((set) => (
-                <SetListRow
-                  key={set.id}
-                  set={set}
-                  stats={statsMap.get(set.id)}
-                  selected={set.id === selectedId}
-                  isAdmin={isAdmin}
-                  onSelect={onSelect}
-                  onAction={(action, s) => setDialog({ action, set: s })}
-                  onManageCollections={() => setManageOpen(true)}
-                  groupYear={effectiveGroupBy === "year" && /^\d{4}$/.test(group.key) ? Number(group.key) : undefined}
-                />
-              ))}
+              {/* Under a year, sets gather by product so the product name is said once. Collections and
+                  the standalone group mix products, so their rows keep the whole name. */}
+              {effectiveGroupBy === "year" && /^\d{4}$/.test(group.key)
+                ? groupSetsByProduct(group.sets, Number(group.key)).map((product) => (
+                    <div key={product.key}>
+                      {product.label && (
+                        <p className="truncate px-2 pb-0.5 pt-1.5 text-sm font-semibold">{product.label}</p>
+                      )}
+                      {product.rows.map(({ set, label }) => renderRow(set, label, product.label !== null))}
+                    </div>
+                  ))
+                : group.sets.map((set) => renderRow(set, setRowName(set), false))}
             </div>
           </section>
         ))

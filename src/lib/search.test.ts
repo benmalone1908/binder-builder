@@ -30,6 +30,38 @@ describe("searchCards", () => {
     expect(hits[0].status).toBe("need");
   });
 
+  it("narrows by player, year and insert name together", () => {
+    const anniversary = makeSet({
+      id: "a26",
+      name: "2026 Topps Series 1 - 1991",
+      year: 2026,
+      insert_set_name: "35th Anniversary",
+    });
+    const base = makeSet({ id: "b26", name: "2026 Topps Series 1", year: 2026 });
+    const older = makeSet({ id: "a25", name: "2025 Topps Series 2 - 1990", year: 2025, insert_set_name: "35th Anniversary" });
+    const byId = new Map([anniversary, base, older].map((s) => [s.id, s]));
+    const items = [
+      item({ id: "want", library_set_id: "a26", player_name: "Paul Skenes" }),
+      item({ id: "base", library_set_id: "b26", player_name: "Paul Skenes" }),
+      item({ id: "old", library_set_id: "a25", player_name: "Paul Skenes" }),
+    ];
+    expect(searchCards(items, byId, noStatus, "skenes 2026 1991").map((h) => h.item.id)).toEqual(["want"]);
+    expect(searchCards(items, byId, noStatus, "skenes anniversary").map((h) => h.item.id).sort()).toEqual([
+      "old",
+      "want",
+    ]);
+  });
+
+  it("matches a multi-year card by its own year", () => {
+    const multi = makeSet({ id: "m", name: "Beam Team", year: 2019, set_type: "multi_year_insert" });
+    const byId = new Map([[multi.id, multi]]);
+    const items = [
+      item({ id: "y24", library_set_id: "m", player_name: "Paul Skenes", year: 2024 }),
+      item({ id: "y26", library_set_id: "m", player_name: "Paul Skenes", year: 2026 }),
+    ];
+    expect(searchCards(items, byId, noStatus, "skenes 2026").map((h) => h.item.id)).toEqual(["y26"]);
+  });
+
   it("uses the status map when present", () => {
     const statusMap = new Map<string, UserStatus>([
       ["a", { status: "owned", serial_owned: null, updated_at: "x" }],

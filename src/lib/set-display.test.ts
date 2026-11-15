@@ -45,6 +45,11 @@ describe("setRowName", () => {
       "Topps Series 1 - Stars of MLB",
     );
   });
+  test("leaves a name whose suffix differs from the insert family", () => {
+    expect(setRowName({ name: "2024 Topps Series 2 - 1989", insert_set_name: "35th Anniversary" })).toBe(
+      "2024 Topps Series 2 - 1989",
+    );
+  });
   test("appends an insert name the set name lacks", () => {
     expect(setRowName({ name: "Bowman", insert_set_name: "Prospects" })).toBe("Bowman - Prospects");
   });

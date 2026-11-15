@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { makeSet, makeStats } from "@/test/fixtures";
-import { filterSets, groupSetsByCollection, groupSetsByYear } from "./set-grouping";
+import {
+  filterSets,
+  groupSetsByCollection,
+  groupSetsByYear,
+  groupSetsByProduct,
+} from "./set-grouping";
 
 const noFilter = { search: "", sport: "all" as const, completion: "all" as const };
 
@@ -105,5 +110,44 @@ describe("filterSets", () => {
   it("filters by sport", () => {
     const pool = [makeSet({ id: "bb" }), makeSet({ id: "fb", sport: "football" })];
     expect(filterSets(pool, statsMap, { ...noFilter, sport: "football" }).map((s) => s.id)).toEqual(["fb"]);
+  });
+});
+
+describe("groupSetsByProduct", () => {
+  const sets = [
+    makeSet({ id: "ss", name: "2025 Topps Series 1 - Stars of MLB", set_type: "insert", insert_set_name: "Stars of MLB" }),
+    makeSet({ id: "base", name: "2025 Topps Series 1", set_type: "base" }),
+    makeSet({ id: "bb", name: "2025 Topps Series 1 - 8-Bit Ballers", set_type: "insert", insert_set_name: "8-Bit Ballers" }),
+    makeSet({ id: "solo", name: "2025 Stadium Club", set_type: "base" }),
+    makeSet({ id: "lone", name: "2025 Topps Update - Silver Pack", set_type: "insert", insert_set_name: "Silver Pack / Mojo" }),
+  ];
+
+  it("shows a product once, base first, with each row naming only what differs", () => {
+    const groups = groupSetsByProduct(sets, 2025);
+    const series1 = groups.find((g) => g.label === "Topps Series 1")!;
+    expect(series1.rows.map((r) => [r.set.id, r.label])).toEqual([
+      ["base", "Base"],
+      ["bb", "8-Bit Ballers"],
+      ["ss", "Stars of MLB"],
+    ]);
+  });
+
+  it("leaves a single-set product as one unheaded row with its full name", () => {
+    const groups = groupSetsByProduct(sets, 2025);
+    const solo = groups.find((g) => g.rows[0].set.id === "solo")!;
+    expect(solo.label).toBeNull();
+    expect(solo.rows[0].label).toBe("Stadium Club");
+    const lone = groups.find((g) => g.rows[0].set.id === "lone")!;
+    expect(lone.label).toBeNull();
+    expect(lone.rows[0].label).toBe("Topps Update - Silver Pack");
+  });
+
+  it("orders products by name and keeps the year when no group year is given", () => {
+    expect(groupSetsByProduct(sets, 2025).map((g) => g.label ?? g.rows[0].label)).toEqual([
+      "Stadium Club",
+      "Topps Series 1",
+      "Topps Update - Silver Pack",
+    ]);
+    expect(groupSetsByProduct([sets[3]])[0].rows[0].label).toBe("2025 Stadium Club");
   });
 });

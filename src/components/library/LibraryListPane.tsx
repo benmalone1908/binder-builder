@@ -1,9 +1,7 @@
-import { setRowName } from "@/lib/set-display";
-import { BaseSetTag } from "@/components/sets/BaseSetTag";
 import { useMemo } from "react";
 import type { Tables } from "@/integrations/supabase/types";
 import { useMySets } from "@/contexts/MySetsContext";
-import { groupSetsByYear } from "@/lib/set-grouping";
+import { groupSetsByProduct, groupSetsByYear } from "@/lib/set-grouping";
 import { filterLibrarySets, type LibraryFilters } from "@/lib/library-filters";
 import { SPORTS, SPORT_LABELS } from "@/lib/sports";
 import { cn } from "@/lib/utils";
@@ -129,42 +127,54 @@ export function LibraryListPane({
                 {group.label}
               </h3>
               <div className="space-y-0.5">
-                {group.sets.map((set) => {
-                  const selected = set.id === selectedId;
-                  const count = cardCounts.get(set.id) ?? 0;
-                  return (
-                    <button
-                      key={set.id}
-                      type="button"
-                      onClick={() => onSelect(set.id)}
-                      aria-current={selected ? "true" : undefined}
-                      className={cn(
-                        "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left",
-                        selected ? "bg-accent text-accent-foreground" : "hover:bg-muted",
+                {/* Sets gather by product so the product name is said once and each row names only what differs. */}
+                {groupSetsByProduct(group.sets, /^\d{4}$/.test(group.key) ? Number(group.key) : undefined).map(
+                  (product) => (
+                    <div key={product.key}>
+                      {product.label && (
+                        <p className="truncate px-2 pb-0.5 pt-1.5 text-sm font-semibold">{product.label}</p>
                       )}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-medium">
-                            {setRowName(set, /^\d{4}$/.test(group.key) ? Number(group.key) : undefined)}
-                          </span>
-                          {set.set_type === "base" && <BaseSetTag selected={selected} />}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {countsFailed ? "— cards" : `${count} ${count === 1 ? "card" : "cards"}`}
-                        </span>
-                      </span>
-                      {inMySets.has(set.id) && (
-                        <span
-                          className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-green-600"
-                          title="In my sets"
-                          aria-label="In my sets"
-                          role="img"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
+                      {product.rows.map(({ set, label }) => {
+                        const selected = set.id === selectedId;
+                        const nested = product.label !== null;
+                        const count = cardCounts.get(set.id) ?? 0;
+                        return (
+                          <button
+                            key={set.id}
+                            type="button"
+                            onClick={() => onSelect(set.id)}
+                            aria-current={selected ? "true" : undefined}
+                            className={cn(
+                              "flex w-full items-start gap-2 rounded-md py-1.5 pr-2 text-left",
+                              nested ? "pl-5" : "pl-2",
+                              selected ? "bg-accent text-accent-foreground" : "hover:bg-muted",
+                            )}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className={cn("block truncate text-sm", !nested && "font-medium")}>{label}</span>
+                              <span
+                                className={cn(
+                                  "block text-xs",
+                                  selected ? "text-accent-foreground/80" : "text-muted-foreground",
+                                )}
+                              >
+                                {countsFailed ? "— cards" : `${count} ${count === 1 ? "card" : "cards"}`}
+                              </span>
+                            </span>
+                            {inMySets.has(set.id) && (
+                              <span
+                                className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-green-600"
+                                title="In my sets"
+                                aria-label="In my sets"
+                                role="img"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ),
+                )}
               </div>
             </section>
           ))

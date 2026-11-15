@@ -30,14 +30,16 @@ src/
                      # YearGroupSection, ParallelList, ImportChecklistPanel, card dialogs
     library/         # LibraryBrowse, LibraryListPane, LibrarySetDetail
     collections/     # AddToCollectionMenu, ManageCollectionsDialog
-    search/          # FindCard
+    search/          # FindCard (header search)
+    home/            # CardResultRow, PendingDialog
     admin/           # SetLibraryTab, SetWizard, ReferenceDataTab, UsersTab
     auth/, shared/   # ProtectedRoute; ComboboxWithCreate, CoverImageInput
-  pages/             # MySets, Library, Admin, Login, SignUp, ForgotPassword, SubscriptionRequired, NotFound
+  pages/             # Home, MySets (the All sets tab), Library, Admin, Login, SignUp, ForgotPassword, SubscriptionRequired, NotFound
   contexts/          # AuthContext, MySetsContext
   data/              # user-data writes (+ library set create/update): user-sets, card-status, collections, library-sets
-  hooks/             # useChecklist, useLibrarySets, useAddToMySets
-  lib/               # status, set-types, checklist, set-grouping, search, dashboard, library-filters, types, schemas,
+  hooks/             # useChecklist, useLibrarySets, useAddToMySets, useQuickStatus
+  lib/               # status, set-types, checklist, set-grouping, set-display, search, image-search, dashboard,
+                     # library-filters, types, schemas,
                      # checklist-parser, csv-export, sports, utils
   integrations/
     supabase/        # client.ts, types.ts
@@ -56,6 +58,8 @@ Migrations in `supabase/migrations/`; `supabase/REDESIGN_PUSH.md` is the runbook
 - Library-write controls (edit set, cards, import, reference data) render only for admins (`isAdmin`) and `/admin` is `adminOnly`
 - `MySetsProvider` loads the user's sets, library items and statuses once; pages read from context
 - One `Checklist` component serves every set type (base, insert, rainbow, multi-year)
+- Home (`/`) is a card search plus recently touched sets; the full set list is the All sets tab (`/sets`)
+- Set lists group by product from the name (`Product - Insert`); rows show only what differs (`lib/set-grouping`)
 - Checklist import: paste text → parse → preview table → upsert
 - Parser splits on LAST ` - ` to handle hyphenated player names
 - Card number sort: numeric-aware (parseInt with string fallback)

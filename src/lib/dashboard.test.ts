@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { makeSet, makeStats } from "@/test/fixtures";
 import type { LiteItem, UserStatus } from "@/lib/types";
-import { nearlyCompleteSets, pendingCards, recentlyAddedSets, recentlyUpdatedCards, totals } from "./dashboard";
+import {
+  nearlyCompleteSets,
+  pendingCards,
+  recentlyAddedSets,
+  recentlyUpdatedCards,
+  recentlyWorkedSets,
+  totals,
+} from "./dashboard";
 
 function makeItem(id: string, setId: string): LiteItem {
   return {
@@ -108,5 +115,35 @@ describe("recentlyAddedSets", () => {
       makeSet({ id: "c", added_at: "2026-09-01" }),
     ];
     expect(recentlyAddedSets(sets, 2).map((s) => s.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("recentlyWorkedSets", () => {
+  it("orders open sets by their latest status change and skips finished or empty ones", () => {
+    const sets = [
+      makeSet({ id: "old", added_at: "2026-01-01T00:00:00Z" }),
+      makeSet({ id: "fresh", added_at: "2026-01-01T00:00:00Z" }),
+      makeSet({ id: "done", added_at: "2026-01-01T00:00:00Z" }),
+      makeSet({ id: "empty", added_at: "2026-01-01T00:00:00Z" }),
+      makeSet({ id: "untouched", added_at: "2026-06-01T00:00:00Z" }),
+    ];
+    const statsMap = new Map([
+      ["old", makeStats(10, 4)],
+      ["fresh", makeStats(10, 9)],
+      ["done", makeStats(5, 5)],
+      ["empty", makeStats(0, 0)],
+      ["untouched", makeStats(8, 0)],
+    ]);
+    const items = [makeItem("o1", "old"), makeItem("f1", "fresh"), makeItem("d1", "done")];
+    const statusMap = new Map<string, UserStatus>([
+      ["o1", { status: "owned", serial_owned: null, updated_at: "2026-03-01T00:00:00Z" }],
+      ["f1", { status: "pending", serial_owned: null, updated_at: "2026-11-10T00:00:00Z" }],
+      ["d1", { status: "owned", serial_owned: null, updated_at: "2026-11-12T00:00:00Z" }],
+    ]);
+    const result = recentlyWorkedSets(sets, items, statusMap, statsMap);
+    // A set never touched falls back to the day it was added.
+    expect(result.map((r) => r.set.id)).toEqual(["fresh", "untouched", "old"]);
+    expect(result[0]).toMatchObject({ remaining: 1, lastTouched: "2026-11-10T00:00:00Z" });
+    expect(recentlyWorkedSets(sets, items, statusMap, statsMap, 1)).toHaveLength(1);
   });
 });
