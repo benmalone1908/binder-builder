@@ -91,6 +91,32 @@ describe("readChecklist", () => {
     expect(rc).toMatchObject({ player_name: "Harbor Gulls Team Card", notes: "RC", variation: false });
   });
 
+  it("reads flags from the end of a person-less title and leaves all-caps words in the name", () => {
+    const [mvp] = read({ number: "20", after: "Rivalry Night MVP Duo (Ana Reyes / Tom Okafor) VC" }).cards;
+    expect(mvp).toMatchObject({ player_name: "Rivalry Night MVP Duo (Ana Reyes / Tom Okafor)", notes: "VC", variation: false });
+
+    const [uer] = read({ number: "21", after: "Opening Day Fireworks (Ana Reyes) VC, UER UER: Wrong stadium named" }).cards;
+    expect(uer.player_name).toBe("Opening Day Fireworks (Ana Reyes)");
+    expect(uer.notes).toBe("VC · UER: Wrong stadium named");
+
+    const [none] = read({ number: "22", after: "NL West Preview" }).cards;
+    expect(none).toMatchObject({ player_name: "NL West Preview", notes: null, variation: false });
+  });
+
+  it("keeps the whole text as the name when it is nothing but flags", () => {
+    const [c] = read({ number: "23", after: "VC" }).cards;
+    expect(c).toMatchObject({ player_name: "VC", notes: null });
+  });
+
+  it("does not count a team card flagged VAR with a description", () => {
+    const out = read(
+      { number: "9", after: "Harbor City Team Card" },
+      { number: "9b", after: "Harbor City Team Card VAR VAR: Night photo" },
+    );
+    expect(out.cards[1]).toMatchObject({ player_name: "Harbor City Team Card", variation: true });
+    expect(captureStatus(out).listed).toBe(1);
+  });
+
   it("does not count a flagged team card toward the listed total, but counts a plain one", () => {
     const out = read(
       { number: "9", after: "Harbor Gulls Team Card" },

@@ -42,6 +42,23 @@ export interface CapturedChecklist {
 
 const unique = (values: string[]) => [...new Set(values)];
 
+const FLAG = /^[A-Z]{2,4}$/;
+
+// With no person link the cell is a title, often with players in parentheses, and the flags
+// come at the end: "<Title> (<Player>) VC, UER UER: <description>". Reading flags from the
+// end only keeps all-caps words inside the title ("MVP Duo") in the name.
+function splitTitle(text: string): { name: string; notesText: string } {
+  const tokens = text.replace(/\b([A-Z]{2,4})\1:/g, "$1 $1:").split(/\s+/).filter(Boolean);
+  const descAt = tokens.findIndex((t) => /^[A-Z]{2,4}:/.test(t));
+  const head = descAt === -1 ? tokens : tokens.slice(0, descAt);
+  const description = descAt === -1 ? [] : tokens.slice(descAt);
+
+  let cut = head.length;
+  while (cut > 0 && FLAG.test(head[cut - 1].replace(/,$/, ""))) cut--;
+  if (cut === 0) return { name: text, notesText: "" };
+  return { name: head.slice(0, cut).join(" "), notesText: [...head.slice(cut), ...description].join(" ") };
+}
+
 function readRow(row: CaptureCell[]): CapturedCard | null {
   const numberAt = row.findIndex((cell) => hasLink(cell, CARD_LINK));
   if (numberAt === -1) return null;
@@ -55,22 +72,13 @@ function readRow(row: CaptureCell[]): CapturedCard | null {
   const subjectText = subjectCell?.t ?? "";
   let name = people.join(" / ");
   let notesText = subjectText;
-  if (people.length === 0) {
-    // With no person link the cell reads "<name> <flags> <description>"; the name is whatever
-    // comes before the first flag (never the first word, so "NY Yankees" keeps its "NY").
-    const words = subjectText.split(/\s+/).filter(Boolean);
-    const flagAt = words.findIndex((w, i) => i > 0 && (FLAG.test(w.replace(/,$/, "")) || /^[A-Z]{2,4}:/.test(w)));
-    const nameWords = flagAt === -1 ? words : words.slice(0, flagAt);
-    name = nameWords.join(" ");
-    notesText = words.slice(nameWords.length).join(" ");
-  }
+  if (people.length === 0) ({ name, notesText } = splitTitle(subjectText));
   if (!name) return null;
 
   const { notes, variation } = readNotes(notesText, people);
   return { card_number: number, player_name: name, team: teams.length > 0 ? teams.join(" / ") : null, notes, variation };
 }
 
-const FLAG = /^[A-Z]{2,4}$/;
 
 // What follows the names is a run of short flags (RC, SP, VAR) and sometimes a sentence
 // describing a variation, which repeats its flag: "VAR VAR: Traded variation".
