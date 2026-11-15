@@ -4,6 +4,7 @@ export const SPORTS = [
   "football",
   "hockey",
   "soccer",
+  "golf",
   "other",
 ] as const;
 
@@ -15,5 +16,6 @@ export const SPORT_LABELS: Record<Sport, string> = {
   football: "Football",
   hockey: "Hockey",
   soccer: "Soccer",
+  golf: "Golf",
   other: "Other",
 };
