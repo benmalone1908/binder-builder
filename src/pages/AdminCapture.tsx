@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useCaptureChannel } from "@/capture/useCaptureChannel";
 import { captureStatus, classifyPage, readChecklist, readProduct } from "@/capture/reader";
 import type { PageCapture } from "@/capture/types";
@@ -34,8 +35,20 @@ function Received({ page }: { page: PageCapture }) {
   return <p>This doesn't look like a checklist or a product's list of sets.</p>;
 }
 
+const STILL_WAITING_MS = 20_000;
+
 export default function AdminCapture() {
   const { status, page } = useCaptureChannel();
+  const [slow, setSlow] = useState(false);
+
+  // The hook can stay in "waiting" for good when the read fails on the other tab, so the
+  // screen offers a way on rather than saying it is reading forever.
+  useEffect(() => {
+    setSlow(false);
+    if (status !== "waiting") return;
+    const timer = setTimeout(() => setSlow(true), STILL_WAITING_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
 
   return (
     <div className="space-y-6">
@@ -49,7 +62,17 @@ export default function AdminCapture() {
           <CaptureButtonPanel />
         </div>
       )}
-      {status === "waiting" && <p>Reading the page you clicked on…</p>}
+      {status === "waiting" && (
+        <div className="space-y-2">
+          <p>Reading the page you clicked on…</p>
+          {slow && (
+            <p className="text-sm text-muted-foreground">
+              Still waiting. Long sets take a while to read. If the other tab shows an error, go back to it and
+              click Capture set again.
+            </p>
+          )}
+        </div>
+      )}
       {status === "outdated" && (
         <div className="space-y-3">
           <p>Your Capture set button is out of date.</p>

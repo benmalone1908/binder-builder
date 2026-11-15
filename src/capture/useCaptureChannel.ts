@@ -108,7 +108,10 @@ export function useCaptureChannel(): {
       clearInterval(readyTimer);
       clearTimeout(giveUp);
       clearInterval(watchTimer);
-      for (const entry of requests.values()) clearTimeout(entry.timer);
+      for (const entry of requests.values()) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error("The capture screen was closed."));
+      }
       requests.clear();
     };
   }, [opener]);
@@ -117,8 +120,12 @@ export function useCaptureChannel(): {
     (url: string) =>
       new Promise<PageCapture>((resolve, reject) => {
         const target = originRef.current;
-        if (!opener || opener.closed || !target) {
+        if (!opener || opener.closed) {
           reject(new Error("The page you captured from was closed."));
+          return;
+        }
+        if (!target) {
+          reject(new Error("No page has been received from the source tab yet."));
           return;
         }
         const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

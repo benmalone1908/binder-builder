@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 import type { ChannelStatus } from "@/capture/useCaptureChannel";
 import type { PageCapture } from "@/capture/types";
 import { cardRow, checklistPage, productPage } from "@/capture/fixtures";
@@ -22,8 +22,38 @@ function show(status: ChannelStatus, page: PageCapture | null = null) {
 }
 
 describe("AdminCapture", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("offers a way on after twenty seconds of waiting, until a page arrives", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<AdminCapture />);
+    channel.value = { ...channel.value, status: "waiting", page: null };
+    rerender(<AdminCapture />);
+    const hint = /Still waiting\. Long sets take a while to read/;
+    act(() => {
+      vi.advanceTimersByTime(19_000);
+    });
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.getByText(/click Capture set again/)).toBeInTheDocument();
+
+    channel.value = {
+      ...channel.value,
+      status: "received",
+      page: checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }),
+    };
+    rerender(<AdminCapture />);
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
   it("explains the button when the tab was opened directly", () => {
     show("no-opener");
+    expect(screen.getByText(/This screen is filled by the Capture set button/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Capture set" })).toBeInTheDocument();
   });
 

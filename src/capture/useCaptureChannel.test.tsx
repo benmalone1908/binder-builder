@@ -199,5 +199,102 @@ describe("useCaptureChannel", () => {
       const { result } = renderHook(() => useCaptureChannel());
       await expect(result.current.requestSet(`${ORIGIN}/x`)).rejects.toThrow(/closed/i);
     });
+
+    it("says no page has arrived yet when asked before one did", async () => {
+      const { result } = renderHook(() => useCaptureChannel());
+      await expect(result.current.requestSet(`${ORIGIN}/x`)).rejects.toThrow(
+        "No page has been received from the source tab yet.",
+      );
+    });
+
+    it("rejects pending requests when the screen unmounts", async () => {
+      const { result, unmount } = renderHook(() => useCaptureChannel());
+      send(opener, pageMessage());
+      let promise!: Promise<unknown>;
+      act(() => {
+        promise = result.current.requestSet(`${ORIGIN}/x`);
+      });
+      const assertion = expect(promise).rejects.toThrow("The capture screen was closed.");
+      unmount();
+      await assertion;
+    });
+
+    it("ignores a set or error from the opener with a different origin", async () => {
+      const { result } = renderHook(() => useCaptureChannel());
+      send(opener, pageMessage());
+      let promise!: Promise<unknown>;
+      act(() => {
+        promise = result.current.requestSet(`${ORIGIN}/x`);
+      });
+      const id = readCall()[0].id;
+      send(opener, { type: MSG.set, id, page }, "https://elsewhere.example");
+      send(opener, { type: MSG.error, id, message: "nope" }, "https://elsewhere.example");
+      const assertion = expect(promise).rejects.toThrow(/too long/i);
+      act(() => {
+        vi.advanceTimersByTime(120_000);
+      });
+      await assertion;
+    });
+
+    it("ignores an error from a window that is not the opener", async () => {
+      const { result } = renderHook(() => useCaptureChannel());
+      send(opener, pageMessage());
+      let promise!: Promise<unknown>;
+      act(() => {
+        promise = result.current.requestSet(`${ORIGIN}/x`);
+      });
+      send({ postMessage: vi.fn() }, { type: MSG.error, id: readCall()[0].id, message: "nope" });
+      const assertion = expect(promise).rejects.toThrow(/too long/i);
+      act(() => {
+        vi.advanceTimersByTime(120_000);
+      });
+      await assertion;
+    });
+
+    it("keeps concurrent requests apart", async () => {
+      const { result } = renderHook(() => useCaptureChannel());
+      send(opener, pageMessage());
+      const pageB = checklistPage({ rows: [cardRow({ number: "2", people: ["Bob Baker"] })] });
+      let a!: Promise<unknown>;
+      let b!: Promise<unknown>;
+      let c!: Promise<unknown>;
+      act(() => {
+        a = result.current.requestSet(`${ORIGIN}/a`);
+        b = result.current.requestSet(`${ORIGIN}/b`);
+        c = result.current.requestSet(`${ORIGIN}/c`);
+      });
+      const reads = opener.postMessage.mock.calls.filter(([m]) => m.type === MSG.read).map(([m]) => m);
+      const failC = expect(c).rejects.toThrow("bad");
+      send(opener, { type: MSG.set, id: reads[1].id, page: pageB });
+      send(opener, { type: MSG.error, id: reads[2].id, message: "bad" });
+      send(opener, { type: MSG.set, id: reads[0].id, page });
+      await expect(b).resolves.toEqual(pageB);
+      await failC;
+      await expect(a).resolves.toEqual(page);
+    });
+  });
+
+  it("treats a newer button as received", () => {
+    const { result } = renderHook(() => useCaptureChannel());
+    send(opener, pageMessage(BUTTON_VERSION + 1));
+    expect(result.current.status).toBe("received");
+    expect(result.current.page).toEqual(page);
+  });
+
+  it("stops everything on unmount", () => {
+    const { result, unmount } = renderHook(() => useCaptureChannel());
+    unmount();
+    const calls = opener.postMessage.mock.calls.length;
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    send(opener, pageMessage());
+    opener.closed = true;
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(opener.postMessage.mock.calls.length).toBe(calls);
+    expect(result.current.status).toBe("waiting");
+    expect(result.current.sourceOpen).toBe(true);
   });
 });
