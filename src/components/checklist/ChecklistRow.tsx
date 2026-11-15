@@ -131,6 +131,10 @@ export function ChecklistRow({
     );
   }
 
+  const note = item.notes?.trim();
+  // Hidden while the name is edited so the edit field fills the cell as it always has.
+  const showNote = !!note && editingField !== "player_name";
+
   const serialText = item.parallel_print_run
     ? `/ ${item.parallel_print_run}${item.serial_owned ? ` · #${item.serial_owned}` : ""}`
     : null;
@@ -193,17 +197,21 @@ export function ChecklistRow({
           </TableCell>
           <TableCell className="py-1 px-2">
             <div className="flex flex-col">
-              <div className="flex items-baseline">
-                {renderField("player_name", item.player_name, "text-sm font-medium")}
-                {item.notes && (
+              {showNote ? (
+                // The name yields first (it truncates; the note is capped and never shrinks)
+                // so a long name can't wrap and grow the row.
+                <div className="flex min-w-0 items-baseline">
+                  {renderField("player_name", item.player_name, "min-w-0 truncate text-sm font-medium")}
                   <span
-                    title={item.notes}
-                    className="ml-1.5 max-w-40 truncate text-xs text-muted-foreground"
+                    title={note}
+                    className="ml-1.5 max-w-40 shrink-0 truncate text-xs text-muted-foreground"
                   >
-                    {item.notes}
+                    {note}
                   </span>
-                )}
-              </div>
+                </div>
+              ) : (
+                renderField("player_name", item.player_name, "text-sm font-medium")
+              )}
               {(item.team || canEdit) &&
                 renderField("team", item.team || "—", "text-xs text-muted-foreground")}
             </div>
