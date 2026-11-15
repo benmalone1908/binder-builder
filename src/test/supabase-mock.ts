@@ -3,6 +3,7 @@ import { vi } from "vitest";
 export interface MockResult {
   data?: unknown;
   error?: unknown;
+  count?: number | null;
 }
 
 export interface MockCall {
@@ -15,6 +16,7 @@ const BUILDER_OPS = [
   "select",
   "eq",
   "in",
+  "is",
   "insert",
   "upsert",
   "update",
@@ -55,6 +57,11 @@ export function createSupabaseMock() {
         });
       }
       return builder;
+    }),
+    // Database functions resolve like a table query, keyed by the function name.
+    rpc: vi.fn((name: string, args?: unknown) => {
+      calls.push({ table: name, op: "rpc", args: [args] });
+      return Promise.resolve(tableResults.get(name) ?? result);
     }),
   };
 
