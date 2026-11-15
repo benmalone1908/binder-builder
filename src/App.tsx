@@ -10,6 +10,7 @@ import MySets from "./pages/MySets";
 import { FindCard } from "@/components/search/FindCard";
 import Library from "./pages/Library";
 import Admin from "./pages/Admin";
+import AdminCapture from "./pages/AdminCapture";
 import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -87,6 +88,16 @@ const App = () => (
               <ProtectedRoute adminOnly>
                 <AppShell headerSlot={<FindCard />}>
                   <Admin />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/capture"
+            element={
+              <ProtectedRoute adminOnly>
+                <AppShell headerSlot={<FindCard />}>
+                  <AdminCapture />
                 </AppShell>
               </ProtectedRoute>
             }

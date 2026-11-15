@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { DeleteLibrarySetDialog } from "@/components/sets/DeleteLibrarySetDialog";
 import { SetWizard } from "./SetWizard";
+import { CaptureButtonPanel } from "./CaptureButtonPanel";
 
 type LibrarySet = Tables<"library_sets">;
 
@@ -44,6 +45,7 @@ export function SetLibraryTab() {
 
   return (
     <div className="space-y-4">
+      <CaptureButtonPanel />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
