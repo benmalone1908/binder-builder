@@ -124,6 +124,22 @@ describe("CaptureProductView", () => {
     expect(screen.getByRole("button", { name: "Add 3 sets" })).toBeInTheDocument();
   });
 
+  it("opens a group's sets directly under its box, above the base set, so ticking it visibly does something", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await screen.findByText("Alpha");
+    const box = checkbox("Insert parallels (1)");
+    await user.click(box);
+    const row = screen.getByText("Alpha Gold");
+    const base = screen.getByRole("heading", { name: "Base set" });
+    expect(box.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(base) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(box.closest("section")!).getByText("Alpha Gold")).toBeInTheDocument();
+    // Other groups stay shut, and the inserts are not mixed in with the opened group.
+    expect(within(box.closest("section")!).queryByText("Beta")).not.toBeInTheDocument();
+    expect(screen.queryByText("Promo One")).not.toBeInTheDocument();
+  });
+
   it("unticks everything with Clear all, so only what is ticked afterwards is added", async () => {
     const user = userEvent.setup();
     const { requestSet } = renderView();

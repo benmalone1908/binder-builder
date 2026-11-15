@@ -271,6 +271,16 @@ function ProductView({
     void run(next);
   }
 
+  const rowLine = (row: Row) => (
+    <RowLine
+      key={row.key}
+      row={row}
+      checked={isChecked(row)}
+      inLibrary={isInLibrary(row)}
+      onChange={(v) => setToggles((t) => ({ ...t, [row.key]: v }))}
+    />
+  );
+
   const failed = items?.filter((i) => i.state === "failed").length ?? 0;
   const waiting = items?.filter((i) => i.state === "waiting").length ?? 0;
 
@@ -291,20 +301,6 @@ function ProductView({
           )}
 
           <div className="space-y-2">
-            {OPTIONAL_GROUPS.map(({ group, label }) => {
-              const count = product.entries.filter((e) => e.group === group).length;
-              if (count === 0) return null;
-              return (
-                <div key={group} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`product-group-${group}`}
-                    checked={shown[group] === true}
-                    onCheckedChange={(v) => setShown((s) => ({ ...s, [group]: v === true }))}
-                  />
-                  <Label htmlFor={`product-group-${group}`}>{`${label} (${count})`}</Label>
-                </div>
-              );
-            })}
             <div className="flex items-center gap-2">
               <Checkbox id="product-variations" checked={includeVariations} onCheckedChange={(v) => setIncludeVariations(v === true)} />
               <Label htmlFor="product-variations">Include variations</Label>
@@ -327,28 +323,41 @@ function ProductView({
               <Button variant="outline" size="sm" onClick={clearAll} disabled={!rows.some(isChecked)}>
                 Clear all
               </Button>
-              {[{ title: "Base set", groups: ["base"] }, { title: "Inserts", groups: ["insert"] }, ...OPTIONAL_GROUPS.map((g) => ({ title: g.label, groups: [g.group] }))].map(
-                ({ title, groups }) => {
-                  const visible = rows.filter((r) => groups.includes(r.group) && isVisible(r));
-                  if (visible.length === 0) return null;
-                  return (
-                    <section key={title} className="space-y-2">
-                      <h3 className="text-sm font-medium">{title}</h3>
-                      <ul className="space-y-2">
-                        {visible.map((row) => (
-                          <RowLine
-                            key={row.key}
-                            row={row}
-                            checked={isChecked(row)}
-                            inLibrary={isInLibrary(row)}
-                            onChange={(v) => setToggles((t) => ({ ...t, [row.key]: v }))}
-                          />
-                        ))}
-                      </ul>
-                    </section>
-                  );
-                },
-              )}
+
+              {/* Each optional group opens right under its own box. Listed below the inserts, its
+                  sets appeared off screen and ticking the box looked like it did nothing. */}
+              {OPTIONAL_GROUPS.map(({ group, label }) => {
+                const inGroup = rows.filter((r) => r.group === group);
+                if (inGroup.length === 0) return null;
+                const open = shown[group] === true;
+                return (
+                  <section key={group} className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id={`product-group-${group}`}
+                        checked={open}
+                        onCheckedChange={(v) => setShown((s) => ({ ...s, [group]: v === true }))}
+                      />
+                      <Label htmlFor={`product-group-${group}`}>{`${label} (${inGroup.length})`}</Label>
+                    </div>
+                    {open && <ul className="ml-2 space-y-2 border-l pl-4">{inGroup.map(rowLine)}</ul>}
+                  </section>
+                );
+              })}
+
+              {[
+                { title: "Base set", group: "base" },
+                { title: "Inserts", group: "insert" },
+              ].map(({ title, group }) => {
+                const inGroup = rows.filter((r) => r.group === group);
+                if (inGroup.length === 0) return null;
+                return (
+                  <section key={group} className="space-y-2">
+                    <h3 className="text-sm font-medium">{title}</h3>
+                    <ul className="space-y-2">{inGroup.map(rowLine)}</ul>
+                  </section>
+                );
+              })}
             </div>
           )}
 
