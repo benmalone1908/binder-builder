@@ -1,23 +1,11 @@
 import { useEffect, useState } from "react";
 import { useCaptureChannel } from "@/capture/useCaptureChannel";
-import { captureStatus, classifyPage, readChecklist, readProduct } from "@/capture/reader";
+import { classifyPage, readProduct } from "@/capture/reader";
 import type { PageCapture } from "@/capture/types";
 import { CaptureButtonPanel } from "@/components/admin/CaptureButtonPanel";
+import { CaptureSetView } from "@/components/capture/CaptureSetView";
 
-// Tasks 7 and 8 replace these two with the real views.
-function CaptureSetView({ page }: { page: PageCapture }) {
-  const checklist = readChecklist(page);
-  const status = captureStatus(checklist);
-  return (
-    <div>
-      <h2 className="text-lg font-semibold">{checklist.setName}</h2>
-      <p className="text-sm text-muted-foreground">
-        {status.listed} of {status.expected ?? "an unknown number of"} cards
-      </p>
-    </div>
-  );
-}
-
+// Task 8 replaces this one with the real view.
 function CaptureProductView({ page }: { page: PageCapture }) {
   const product = readProduct(page);
   return (

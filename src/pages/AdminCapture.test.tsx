@@ -14,6 +14,11 @@ const channel = vi.hoisted(() => ({
 }));
 vi.mock("@/capture/useCaptureChannel", () => ({ useCaptureChannel: () => channel.value }));
 
+// The set view has its own tests; here it only has to be the one the screen picks.
+vi.mock("@/components/capture/CaptureSetView", () => ({
+  CaptureSetView: ({ page }: { page: PageCapture }) => <p>set view: {page.headings[0]}</p>,
+}));
+
 import AdminCapture from "./AdminCapture";
 
 function show(status: ChannelStatus, page: PageCapture | null = null) {
@@ -76,8 +81,7 @@ describe("AdminCapture", () => {
 
   it("hands a checklist to the set view", () => {
     show("received", checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }));
-    expect(screen.getByText(/2031 Sample Series One/)).toBeInTheDocument();
-    expect(screen.getByText(/1 of 1 cards/)).toBeInTheDocument();
+    expect(screen.getByText("set view: 2031 Sample Series One")).toBeInTheDocument();
   });
 
   it("hands a product page to the product view", () => {
