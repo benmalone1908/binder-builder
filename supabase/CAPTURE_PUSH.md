@@ -8,7 +8,15 @@ Until this push is done, the capture screen can read pages but saving a set will
 
 ## Before pushing
 
-Back up first, the same way as for the redesign push (Supabase dashboard, Database, Backups, then take a backup now, or whichever backup step you used last time). Wait until it shows as complete.
+Run everything below from the main project folder once this work is merged into `main`. A worktree is not linked to the Supabase project, so the commands fail there.
+
+Back up the data first (the free tier keeps no backups of its own). The file lands in a git-ignored folder:
+
+```bash
+supabase db dump --data-only -f supabase/.temp/backups/pre-capture-data.sql
+```
+
+Check the file exists and is a couple of megabytes, like the earlier ones in that folder.
 
 Then list the migrations:
 
@@ -16,7 +24,7 @@ Then list the migrations:
 supabase migration list
 ```
 
-Run it from a checkout that contains the `20261116000000` file (the `main` branch once this work is merged, or the `feature/browser-capture` worktree). Expect exactly one row with a Local version and no Remote version: `20261116000000`. If anything else is pending, stop: `db push` would apply it too.
+Expect exactly one row with a Local version and no Remote version: `20261116000000`. If anything else is pending, stop: `db push` would apply it too.
 
 ## Push
 
