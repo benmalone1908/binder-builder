@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useCaptureChannel } from "@/capture/useCaptureChannel";
-import { classifyPage } from "@/capture/reader";
+import { classifyPage, sourceHost } from "@/capture/reader";
 import type { PageCapture } from "@/capture/types";
 import { CaptureButtonPanel } from "@/components/admin/CaptureButtonPanel";
 import { CaptureProductView } from "@/components/capture/CaptureProductView";
@@ -68,7 +68,12 @@ export default function AdminCapture() {
           <CaptureButtonPanel />
         </div>
       )}
-      {status === "received" && page && <Received page={page} requestSet={requestSet} sourceOpen={sourceOpen} />}
+      {status === "received" && page && (
+        <>
+          <p className="text-sm text-muted-foreground">{`Captured from ${sourceHost(page.url)}`}</p>
+          <Received page={page} requestSet={requestSet} sourceOpen={sourceOpen} />
+        </>
+      )}
     </div>
   );
 }

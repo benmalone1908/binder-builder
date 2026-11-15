@@ -96,4 +96,21 @@ describe("AdminCapture", () => {
     show("received", productPage({ inserts: [{ name: "Alpha" }, { name: "Beta" }] }));
     expect(screen.getByText("product view: 2031 Sample Series One · true · true")).toBeInTheDocument();
   });
+
+  it("says which site a received page came from, above the view", () => {
+    show("received", checklistPage({ url: "https://source.example/Checklist.cfm/sid/1/x", rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }));
+    const line = screen.getByText("Captured from source.example");
+    const view = screen.getByText("set view: 2031 Sample Series One");
+    expect(line.compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("says the address was unreadable when it cannot be parsed", () => {
+    show("received", checklistPage({ url: "not an address", rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }));
+    expect(screen.getByText("Captured from an unreadable address")).toBeInTheDocument();
+  });
+
+  it("shows no origin line before a page is received", () => {
+    show("waiting");
+    expect(screen.queryByText(/Captured from/)).not.toBeInTheDocument();
+  });
 });

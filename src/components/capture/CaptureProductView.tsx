@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { readProduct, type CapturedProduct, type EntryGroup, type ProductEntry } from "@/capture/reader";
+import { readProduct, sourceHost, type CapturedProduct, type EntryGroup, type ProductEntry } from "@/capture/reader";
 import { GAP_MS, runQueue, type QueueDeps, type QueueItem, type QueueResult, type QueueState } from "@/capture/queue";
 import { detailsForBase, detailsForEntry, type SetDetails } from "@/capture/set-details";
 import type { PageCapture } from "@/capture/types";
@@ -339,7 +339,9 @@ function ProductView({
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>{`Add ${plural(chosen.length)} to the library?`}</AlertDialogTitle>
-                <AlertDialogDescription>Leave the other tab open while they're read.</AlertDialogDescription>
+                <AlertDialogDescription>
+                  {`Leave the other tab open while they're read. They will be read from ${sourceHost(product.base.url)}.`}
+                </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>

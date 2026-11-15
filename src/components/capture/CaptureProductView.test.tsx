@@ -192,7 +192,7 @@ describe("CaptureProductView", () => {
     const { requestSet } = renderView();
     await user.click(await addButton(3));
     expect(screen.getByText("Add 3 sets to the library?")).toBeInTheDocument();
-    expect(screen.getByText("Leave the other tab open while they're read.")).toBeInTheDocument();
+    expect(screen.getByText("Leave the other tab open while they're read. They will be read from source.example.")).toBeInTheDocument();
     expect(requestSet).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Add sets" }));
 

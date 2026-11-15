@@ -6,6 +6,7 @@ import {
   classifyPage,
   readChecklist,
   readProduct,
+  sourceHost,
   type CapturedCard,
   type CapturedChecklist,
 } from "./reader";
@@ -30,6 +31,14 @@ function checklist(over: Partial<CapturedChecklist>): CapturedChecklist {
     ...over,
   };
 }
+
+describe("sourceHost", () => {
+  it("is the address's host, or says it is unreadable", () => {
+    expect(sourceHost("https://source.example/Checklist.cfm/sid/1")).toBe("source.example");
+    expect(sourceHost("https://source.example:8443/x")).toBe("source.example:8443");
+    expect(sourceHost("not an address")).toBe("an unreadable address");
+  });
+});
 
 describe("classifyPage", () => {
   it("calls a page whose first table links to cards a checklist", () => {

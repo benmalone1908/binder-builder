@@ -21,6 +21,16 @@ export function classifyPage(page: PageCapture): PageKind {
   return "unknown";
 }
 
+// Where a capture came from, in words for the admin; the address was sent by another site, so a
+// malformed one must not throw.
+export function sourceHost(address: string): string {
+  try {
+    return new URL(address).host || "an unreadable address";
+  } catch {
+    return "an unreadable address";
+  }
+}
+
 export interface CapturedCard {
   card_number: string;
   player_name: string;
