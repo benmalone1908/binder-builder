@@ -170,6 +170,61 @@ describe("CaptureSetView", () => {
     expect(await screen.findByText(/· complete · 2 repeated rows ignored/)).toBeInTheDocument();
   });
 
+  describe("when the page states no total", () => {
+    const CHECK = "Add without checking the total";
+
+    it("keeps adding disabled until the unticked box is ticked", async () => {
+      const user = userEvent.setup();
+      renderView(page({ total: null }));
+      const box = await screen.findByRole("checkbox", { name: CHECK });
+      expect(box).not.toBeChecked();
+      expect(screen.getByRole("button", { name: "Add to library" })).toBeDisabled();
+      await user.click(box);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Add to library" })).toBeEnabled());
+      await user.click(box);
+      expect(screen.getByRole("button", { name: "Add to library" })).toBeDisabled();
+    });
+
+    it("does not offer the box when the total was stated", async () => {
+      renderView();
+      await screen.findByText(/complete/);
+      expect(screen.queryByRole("checkbox", { name: CHECK })).not.toBeInTheDocument();
+    });
+
+    it("keeps Add missing cards disabled until it is ticked", async () => {
+      const user = userEvent.setup();
+      data.findSetsBySourceRefs.mockResolvedValue(new Map([["501234", { id: "set-9", name: "x", source_ref: "501234" }]]));
+      renderView(page({ total: null }));
+      const add = await screen.findByRole("button", { name: "Add missing cards" });
+      expect(add).toBeDisabled();
+      await user.click(screen.getByRole("checkbox", { name: CHECK }));
+      expect(add).toBeEnabled();
+    });
+
+    it("does not save on a direct form submit while unticked", async () => {
+      const { container } = renderView(page({ total: null }));
+      await screen.findByRole("checkbox", { name: CHECK });
+      await waitFor(() => expect(container.querySelector("form")).not.toBeNull());
+      fireEvent.submit(container.querySelector("form")!);
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(data.importCapturedSet).not.toHaveBeenCalled();
+    });
+
+    it("starts unticked again for a new page", async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderView(page({ total: null }));
+      await user.click(await screen.findByRole("checkbox", { name: CHECK }));
+      rerender(
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <CaptureSetView page={page({ total: null })} />
+        </MemoryRouter>,
+      );
+      expect(await screen.findByRole("checkbox", { name: CHECK })).not.toBeChecked();
+    });
+  });
+
   it("refuses a capture with a failed page and names the page", async () => {
     renderView(page({ pages: { param: "PageIndex", total: 4, read: 3, failed: [3] } }));
     expect(await screen.findByText("Couldn't read page 3.")).toHaveAttribute("role", "alert");

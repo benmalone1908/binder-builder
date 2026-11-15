@@ -98,6 +98,19 @@ describe("runQueue", () => {
     expect(last.message).toMatch(/5 cards.*4 are missing/);
   });
 
+  it("fails a set whose page states no total, without saving it", async () => {
+    const unchecked = checklistPage({ total: null, rows: [cardRow({ number: "1", people: ["Ann Archer"] })] });
+    const deps = makeDeps({ requestSet: vi.fn(async () => unchecked) });
+    const changes: QueueItem[][] = [];
+    await runQueue([item("1")], opts, deps, (i) => changes.push(i));
+    expect(deps.save).not.toHaveBeenCalled();
+    const last = changes[changes.length - 1][0];
+    expect(last.state).toBe("failed");
+    expect(last.message).toBe(
+      "This set's page didn't state its total, so it couldn't be checked. Capture it from its own page instead.",
+    );
+  });
+
   it("fails a set with a failed page and one with unread pages", async () => {
     const failed = { ...goodPage(), pages: { param: "PageIndex", total: 2, read: 1, failed: [2] } };
     const unread = { ...goodPage(), pages: { param: "PageIndex", total: 3, read: 1, failed: [] } };

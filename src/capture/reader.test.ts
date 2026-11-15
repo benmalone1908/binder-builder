@@ -183,7 +183,7 @@ describe("captureStatus", () => {
 
   it("is savable but not complete when the page states no total", () => {
     const s = captureStatus(checklist({ cards: cards(10), expectedTotal: null }));
-    expect(s).toMatchObject({ expected: null, short: 0, complete: false, canSave: true });
+    expect(s).toMatchObject({ expected: null, short: 0, complete: false, canSave: true, unchecked: true });
   });
 
   it("cannot be saved when fewer pages were read than the set has, even with none marked failed", () => {
@@ -201,6 +201,10 @@ describe("captureStatus", () => {
     const repeated = [card("1", "Ada Vale"), card("2", "Bo Tran"), card("2", " bo tran "), card("3", "Cy Dunn")];
     const s = captureStatus(checklist({ cards: repeated, expectedTotal: 4 }));
     expect(s).toMatchObject({ listed: 3, duplicates: 1, short: 1, complete: false, canSave: false });
+  });
+
+  it("is not unchecked when the page states a total", () => {
+    expect(captureStatus(checklist({ cards: cards(5), expectedTotal: 5 })).unchecked).toBe(false);
   });
 
   it("reports no duplicates for a clean capture", () => {

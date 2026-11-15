@@ -68,6 +68,14 @@ async function processItem(
   }
   const status = captureStatus(checklist);
   if (!status.canSave) return { state: "failed", message: whyNotSaved(status, checklist.pages) };
+  // The stated total is the only guard against a layout change at the source, and nobody is
+  // looking at this capture to accept the risk, so it is not saved.
+  if (status.unchecked) {
+    return {
+      state: "failed",
+      message: "This set's page didn't state its total, so it couldn't be checked. Capture it from its own page instead.",
+    };
+  }
 
   const { cards } = cardsToSave(checklist, opts.includeVariations);
   const { data, error } = await deps.save({

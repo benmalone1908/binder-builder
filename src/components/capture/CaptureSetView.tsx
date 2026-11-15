@@ -122,9 +122,12 @@ function SetBody({ checklist, page }: { checklist: CapturedChecklist; page: Page
   const [includeVariations, setIncludeVariations] = useState(false);
   const [addToMine, setAddToMine] = useState(readAddToMine);
   const [lookup, setLookup] = useState<Lookup | null>(null);
+  const [uncheckedOk, setUncheckedOk] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [savedId, setSavedId] = useState<string | null>(null);
+  // Without a stated total nothing proves the capture is whole, so adding it takes a deliberate tick.
+  const canAdd = status.canSave && (!status.unchecked || uncheckedOk);
   const { cards, leftOut } = useMemo(() => cardsToSave(checklist, includeVariations), [checklist, includeVariations]);
 
   useEffect(() => {
@@ -154,7 +157,7 @@ function SetBody({ checklist, page }: { checklist: CapturedChecklist; page: Page
 
   async function save(details: SetDetails) {
     // The buttons are disabled too, but a submit can still arrive another way.
-    if (!status.canSave || savingRef.current) return;
+    if (!canAdd || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     try {
@@ -211,6 +214,12 @@ function SetBody({ checklist, page }: { checklist: CapturedChecklist; page: Page
               : `${leftOut} variations share a number with their base card and were left out`}
           </p>
         )}
+        {status.unchecked && (
+          <div className="flex items-center gap-2">
+            <Checkbox id="capture-unchecked" checked={uncheckedOk} onCheckedChange={(v) => setUncheckedOk(v === true)} />
+            <Label htmlFor="capture-unchecked">Add without checking the total</Label>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <Checkbox
             id="capture-add-to-mine"
@@ -233,7 +242,7 @@ function SetBody({ checklist, page }: { checklist: CapturedChecklist; page: Page
             {lookup.count !== null && ` · ${lookup.count} cards there`} · this capture would add up to {cards.length}
           </p>
           <div className="flex gap-2">
-            <Button onClick={() => void save(lookup.details)} disabled={!status.canSave || saving}>
+            <Button onClick={() => void save(lookup.details)} disabled={!canAdd || saving}>
               Add missing cards
             </Button>
           </div>
@@ -241,7 +250,7 @@ function SetBody({ checklist, page }: { checklist: CapturedChecklist; page: Page
       )}
 
       {lookup && !existing && !savedId && (
-        <DetailsForm defaults={lookup.details} canSave={status.canSave} saving={saving} onSave={(d) => void save(d)} />
+        <DetailsForm defaults={lookup.details} canSave={canAdd} saving={saving} onSave={(d) => void save(d)} />
       )}
 
       {openId && (

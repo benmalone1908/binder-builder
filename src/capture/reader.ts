@@ -135,6 +135,8 @@ export interface CaptureStatus {
   expected: number | null;
   short: number;
   failedPages: number[];
+  // No stated total, so nothing says the capture is whole.
+  unchecked: boolean;
   complete: boolean;
   canSave: boolean;
 }
@@ -156,6 +158,7 @@ export function captureStatus(checklist: CapturedChecklist): CaptureStatus {
     expected,
     short,
     failedPages,
+    unchecked: expected === null,
     complete: expected !== null && listed === expected && allRead,
     canSave: listed > 0 && short === 0 && allRead,
   };
