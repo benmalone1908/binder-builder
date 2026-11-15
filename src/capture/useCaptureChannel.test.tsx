@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { BUTTON_VERSION, MSG } from "./types";
 import { checklistPage, cardRow } from "./fixtures";
-import { useCaptureChannel } from "./useCaptureChannel";
+import { SourceGoneError, useCaptureChannel } from "./useCaptureChannel";
 
 const page = checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] })] });
 const ORIGIN = "https://source.example";
@@ -157,7 +157,9 @@ describe("useCaptureChannel", () => {
       act(() => {
         promise = result.current.requestSet(`${ORIGIN}/x`);
       });
-      const assertion = expect(promise).rejects.toThrow(/closed/i);
+      const assertion = expect(promise).rejects.toSatisfy(
+        (e: unknown) => e instanceof SourceGoneError && e.reason === "closed" && /closed/i.test(e.message),
+      );
       opener.closed = true;
       act(() => {
         vi.advanceTimersByTime(1000);
@@ -172,7 +174,9 @@ describe("useCaptureChannel", () => {
       act(() => {
         promise = result.current.requestSet(`${ORIGIN}/x`);
       });
-      const assertion = expect(promise).rejects.toThrow(/too long/i);
+      const assertion = expect(promise).rejects.toSatisfy(
+        (e: unknown) => e instanceof SourceGoneError && e.reason === "silent" && e.message === "The source tab stopped answering.",
+      );
       act(() => {
         vi.advanceTimersByTime(120_000);
       });
@@ -187,7 +191,7 @@ describe("useCaptureChannel", () => {
         promise = result.current.requestSet(`${ORIGIN}/x`);
       });
       send({ postMessage: vi.fn() }, { type: MSG.set, id: readCall()[0].id, page });
-      const assertion = expect(promise).rejects.toThrow(/too long/i);
+      const assertion = expect(promise).rejects.toThrow(/stopped answering/i);
       act(() => {
         vi.advanceTimersByTime(120_000);
       });
@@ -197,6 +201,7 @@ describe("useCaptureChannel", () => {
     it("rejects at once when there is no opener", async () => {
       setOpener(null);
       const { result } = renderHook(() => useCaptureChannel());
+      await expect(result.current.requestSet(`${ORIGIN}/x`)).rejects.toBeInstanceOf(SourceGoneError);
       await expect(result.current.requestSet(`${ORIGIN}/x`)).rejects.toThrow(/closed/i);
     });
 
@@ -229,7 +234,7 @@ describe("useCaptureChannel", () => {
       const id = readCall()[0].id;
       send(opener, { type: MSG.set, id, page }, "https://elsewhere.example");
       send(opener, { type: MSG.error, id, message: "nope" }, "https://elsewhere.example");
-      const assertion = expect(promise).rejects.toThrow(/too long/i);
+      const assertion = expect(promise).rejects.toThrow(/stopped answering/i);
       act(() => {
         vi.advanceTimersByTime(120_000);
       });
@@ -244,7 +249,7 @@ describe("useCaptureChannel", () => {
         promise = result.current.requestSet(`${ORIGIN}/x`);
       });
       send({ postMessage: vi.fn() }, { type: MSG.error, id: readCall()[0].id, message: "nope" });
-      const assertion = expect(promise).rejects.toThrow(/too long/i);
+      const assertion = expect(promise).rejects.toThrow(/stopped answering/i);
       act(() => {
         vi.advanceTimersByTime(120_000);
       });

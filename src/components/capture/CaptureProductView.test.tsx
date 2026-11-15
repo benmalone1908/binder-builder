@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { cardRow, checklistPage, productPage } from "@/capture/fixtures";
 import type { PageCapture } from "@/capture/types";
+import { SourceGoneError } from "@/capture/useCaptureChannel";
 
 const data = vi.hoisted(() => ({
   listBrands: vi.fn(),
@@ -27,6 +28,10 @@ vi.mock("@/components/shared/ComboboxWithCreate", () => ({
 import { CaptureProductView } from "./CaptureProductView";
 
 const SOURCE = "https://source.example";
+const PAUSED_CLOSED =
+  "The source tab was closed. Open the product's page there and click Capture set again. Sets already added will show as In library.";
+const PAUSED_SILENT =
+  "The source tab stopped answering. Open the product's page there and click Capture set again. Sets already added will show as In library.";
 
 const product = (): PageCapture =>
   productPage({
@@ -40,23 +45,38 @@ const product = (): PageCapture =>
     promos: [{ name: "Promo One", sid: "205" }],
   });
 
-const setPage = (): PageCapture =>
-  checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] }), cardRow({ number: "2", people: ["Bob Baker"] })] });
+// The source answers with the page of the set that was asked for.
+const setPageFor = (url: string): PageCapture =>
+  checklistPage({ url, rows: [cardRow({ number: "1", people: ["Ann Archer"] }), cardRow({ number: "2", people: ["Bob Baker"] })] });
 
-function renderView(over: Partial<{ page: PageCapture; requestSet: (url: string) => Promise<PageCapture>; sourceOpen: boolean }> = {}) {
-  const requestSet = over.requestSet ?? vi.fn(async () => setPage());
-  const props = { page: over.page ?? product(), requestSet, sourceOpen: over.sourceOpen ?? true };
+type RequestSet = (url: string) => Promise<PageCapture>;
+
+// The gap between sets is shortened so these tests do not wait in real time.
+function renderView(over: Partial<{ page: PageCapture; requestSet: RequestSet; sourceOpen: boolean; gapMs: number }> = {}) {
+  const requestSet: RequestSet = over.requestSet ?? vi.fn(async (url: string) => setPageFor(url));
+  const props = { page: over.page ?? product(), requestSet, sourceOpen: over.sourceOpen ?? true, gapMs: over.gapMs ?? 0 };
   const utils = render(<CaptureProductView {...props} />);
-  return { ...utils, requestSet, props };
+  const again = (next: Partial<typeof props>) => utils.rerender(<CaptureProductView {...props} {...next} />);
+  return { ...utils, requestSet: requestSet as ReturnType<typeof vi.fn>, again };
 }
 
 const checkbox = (name: RegExp | string) => screen.getByRole("checkbox", { name });
+const addButton = (n: number) => screen.findByRole("button", { name: `Add ${n} ${n === 1 ? "set" : "sets"}` });
+
+async function startRun(user: ReturnType<typeof userEvent.setup>, n = 3) {
+  await user.click(await addButton(n));
+  await user.click(screen.getByRole("button", { name: "Add sets" }));
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
   data.listBrands.mockResolvedValue(["Sample"]);
   data.findSetsBySourceRefs.mockResolvedValue(new Map());
   data.importCapturedSet.mockResolvedValue({ data: { setId: "new-1", created: true, added: 2, skipped: 0 }, error: null });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("CaptureProductView", () => {
@@ -70,6 +90,16 @@ describe("CaptureProductView", () => {
     expect(screen.queryByText("Alpha Gold")).not.toBeInTheDocument();
     expect(screen.queryByText("Promo One")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add 3 sets" })).toBeEnabled();
+  });
+
+  it("lists the base set under its own heading above the inserts", async () => {
+    renderView();
+    const baseHeading = await screen.findByRole("heading", { name: "Base set" });
+    const insertsHeading = screen.getByRole("heading", { name: "Inserts" });
+    expect(baseHeading.compareDocumentPosition(insertsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const baseSection = baseHeading.closest("section")!;
+    expect(within(baseSection).getAllByRole("checkbox")).toHaveLength(1);
+    expect(within(insertsHeading.closest("section")!).queryByRole("checkbox", { name: "Base set" })).toBeNull();
   });
 
   it("offers each optional group behind a labelled box with its count, unticked when shown", async () => {
@@ -105,6 +135,27 @@ describe("CaptureProductView", () => {
     expect(data.findSetsBySourceRefs).toHaveBeenCalledWith(expect.arrayContaining(["501234", "201", "202", "203", "205"]));
   });
 
+  it("never reads a set that is in the library, even with every group shown and ticked", async () => {
+    const user = userEvent.setup();
+    const inLibrary = ["202", "203", "204", "205"].map((ref) => [ref, { id: ref, name: ref, source_ref: ref }] as const);
+    data.findSetsBySourceRefs.mockResolvedValue(new Map(inLibrary));
+    const { requestSet } = renderView();
+    await screen.findAllByText("In library");
+    await user.click(checkbox("Insert parallels (1)"));
+    await user.click(checkbox("Base parallels (1)"));
+    await user.click(checkbox("Promos (1)"));
+    for (const name of ["Beta", "Alpha Gold", "Gamma Refractor", "Promo One"]) {
+      expect(checkbox(name)).toBeDisabled();
+      // A disabled box ignores the click, so this is the most a user can do to it.
+      await user.click(checkbox(name));
+    }
+    await startRun(user, 2);
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(2));
+    const asked = requestSet.mock.calls.map((c) => c[0] as string);
+    expect(asked).toHaveLength(2);
+    for (const ref of ["202", "203", "204", "205"]) expect(asked.some((u) => u.includes(`/sid/${ref}/`))).toBe(false);
+  });
+
   it("leaves the base set unticked when it is already in the library", async () => {
     data.findSetsBySourceRefs.mockResolvedValue(
       new Map([["501234", { id: "b", name: "Base", source_ref: "501234" }]]),
@@ -125,15 +176,14 @@ describe("CaptureProductView", () => {
   it("reads and saves each ticked set once, in order, after confirming", async () => {
     const user = userEvent.setup();
     const { requestSet } = renderView();
-    await user.click(await screen.findByRole("button", { name: "Add 3 sets" }));
+    await user.click(await addButton(3));
     expect(screen.getByText("Add 3 sets to the library?")).toBeInTheDocument();
     expect(screen.getByText("Leave the other tab open while they're read.")).toBeInTheDocument();
     expect(requestSet).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Add sets" }));
 
-    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(3), { timeout: 6000 });
-    expect(requestSet).toHaveBeenCalledTimes(3);
-    expect((requestSet as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0])).toEqual([
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(3));
+    expect(requestSet.mock.calls.map((c) => c[0])).toEqual([
       `${SOURCE}/Checklist.cfm/sid/501234/2031-Sample-Series-One`,
       `${SOURCE}/Checklist.cfm/sid/201/2031-Sample-Series-One-Alpha`,
       `${SOURCE}/Checklist.cfm/sid/202/2031-Sample-Series-One-Beta`,
@@ -147,7 +197,7 @@ describe("CaptureProductView", () => {
     });
     expect(first.addToMySets).toBe(false);
     await waitFor(() => expect(screen.getAllByText("2 cards")).toHaveLength(3));
-  }, 10000);
+  });
 
   it("passes the variations and my-sets choices to the save", async () => {
     const user = userEvent.setup();
@@ -160,19 +210,46 @@ describe("CaptureProductView", () => {
     await user.click(screen.getByRole("button", { name: "Add sets" }));
     await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(1));
     expect(data.importCapturedSet.mock.calls[0][0].addToMySets).toBe(true);
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 
-  it("does not start two runs on a double click of the confirm button", async () => {
+  it("starts only one run when the confirm handler fires twice in the same moment", async () => {
     const user = userEvent.setup();
     const { requestSet } = renderView();
     await user.click(await screen.findByRole("checkbox", { name: "Beta" }));
     await user.click(checkbox("Alpha"));
-    await user.click(await screen.findByRole("button", { name: "Add 1 set" }));
+    await user.click(await addButton(1));
     const confirm = screen.getByRole("button", { name: "Add sets" });
-    await user.dblClick(confirm);
+    // Both clicks land before React has re-rendered anything, as a fast double click can.
+    act(() => {
+      confirm.click();
+      confirm.click();
+    });
     await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(1));
     expect(requestSet).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts only one run when Retry failed is clicked twice in the same moment", async () => {
+    const user = userEvent.setup();
+    let failFirst = true;
+    const requestSet = vi.fn(async (url: string) => {
+      if (failFirst) {
+        failFirst = false;
+        throw new Error("The source page said no.");
+      }
+      return setPageFor(url);
+    });
+    renderView({ requestSet });
+    await user.click(await screen.findByRole("checkbox", { name: "Beta" }));
+    await user.click(checkbox("Alpha"));
+    await startRun(user, 1);
+    const retry = await screen.findByRole("button", { name: "Retry failed" });
+    act(() => {
+      retry.click();
+      retry.click();
+    });
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(1));
+    expect(requestSet).toHaveBeenCalledTimes(2);
   });
 
   it("marks a failed set, keeps going, and retries only failed sets", async () => {
@@ -183,67 +260,136 @@ describe("CaptureProductView", () => {
       calls.push(url);
       if (url.includes("/sid/201/") && failFirst) {
         failFirst = false;
-        throw new Error("The page took too long to read.");
+        throw new Error("The source page said no.");
       }
-      return setPage();
+      return setPageFor(url);
     });
     renderView({ requestSet });
-    await user.click(await screen.findByRole("button", { name: "Add 3 sets" }));
-    await user.click(screen.getByRole("button", { name: "Add sets" }));
-    expect(await screen.findByText("The page took too long to read.", undefined, { timeout: 6000 })).toBeInTheDocument();
-    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(2), { timeout: 6000 });
+    await startRun(user);
+    expect(await screen.findByText("The source page said no.")).toBeInTheDocument();
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(2));
 
     await user.click(await screen.findByRole("button", { name: "Retry failed" }));
-    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(3), { timeout: 4000 });
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(3));
     expect(calls.filter((u) => u.includes("/sid/201/"))).toHaveLength(2);
     expect(calls.filter((u) => u.includes("/sid/202/"))).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Retry failed" })).not.toBeInTheDocument());
-  }, 15000);
+  });
 
   it("does not save a short set and says why", async () => {
     const user = userEvent.setup();
-    const short = checklistPage({ total: 9, rows: [cardRow({ number: "1", people: ["Ann Archer"] })] });
-    renderView({ requestSet: vi.fn(async () => short) });
+    renderView({
+      requestSet: vi.fn(async (url: string) =>
+        checklistPage({ url, total: 9, rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }),
+      ),
+    });
     await user.click(await screen.findByRole("checkbox", { name: "Beta" }));
     await user.click(checkbox("Alpha"));
-    await user.click(await screen.findByRole("button", { name: "Add 1 set" }));
-    await user.click(screen.getByRole("button", { name: "Add sets" }));
+    await startRun(user, 1);
     expect(await screen.findByText(/9 cards, so 8 are missing/)).toBeInTheDocument();
     expect(data.importCapturedSet).not.toHaveBeenCalled();
   });
 
-  it("shows the paused message when the source tab closes mid-run and leaves the rest waiting", async () => {
+  it("shows the closed-tab message when the source tab closes mid-run and leaves the rest waiting", async () => {
     const user = userEvent.setup();
-    const requestSet = vi.fn(async () => setPage());
-    const { rerender } = renderView({ requestSet });
-    await user.click(await screen.findByRole("button", { name: "Add 3 sets" }));
-    await user.click(screen.getByRole("button", { name: "Add sets" }));
-    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(1));
-    rerender(<CaptureProductView page={product()} requestSet={requestSet} sourceOpen={false} />);
-    expect(
-      await screen.findByText("The source tab was closed. Open the product's page there and click Capture set again.", undefined, { timeout: 4000 }),
-    ).toBeInTheDocument();
+    const holder: { again?: (next: { sourceOpen: boolean }) => void } = {};
+    let first = true;
+    const requestSet = vi.fn(async (url: string) => {
+      if (first) {
+        first = false;
+        // The tab closes while the first set is being read.
+        holder.again?.({ sourceOpen: false });
+      }
+      return setPageFor(url);
+    });
+    const view = renderView({ requestSet });
+    holder.again = view.again;
+    await startRun(user);
+    expect(await screen.findByText(PAUSED_CLOSED)).toBeInTheDocument();
     expect(requestSet).toHaveBeenCalledTimes(1);
     expect(screen.getAllByText("Waiting")).toHaveLength(2);
   });
 
-  it("pauses rather than failing a set whose read is cut off by the tab closing", async () => {
+  it("pauses, with the same advice, when a read says the source tab is closed", async () => {
     const user = userEvent.setup();
-    const holder: { rerender?: (ui: React.ReactElement) => void } = {};
-    // The channel reports the closed tab and rejects in the same moment, before the screen re-renders.
     const requestSet = vi.fn(async () => {
-      holder.rerender?.(<CaptureProductView page={product()} requestSet={requestSet} sourceOpen={false} />);
-      throw new Error("The page you captured from was closed.");
+      throw new SourceGoneError("The page you captured from was closed.", "closed");
     });
-    const { rerender } = renderView({ requestSet });
-    holder.rerender = rerender;
-    await user.click(await screen.findByRole("button", { name: "Add 3 sets" }));
-    await user.click(screen.getByRole("button", { name: "Add sets" }));
-    expect(
-      await screen.findByText("The source tab was closed. Open the product's page there and click Capture set again."),
-    ).toBeInTheDocument();
+    renderView({ requestSet });
+    await startRun(user);
+    expect(await screen.findByText(PAUSED_CLOSED)).toBeInTheDocument();
     expect(screen.queryByText("Failed")).not.toBeInTheDocument();
     expect(screen.getAllByText("Waiting")).toHaveLength(3);
+    expect(requestSet).toHaveBeenCalledTimes(1);
+  });
+
+  it("pauses with its own sentence when the source tab stops answering", async () => {
+    const user = userEvent.setup();
+    const requestSet = vi.fn(async () => {
+      throw new SourceGoneError("The source tab stopped answering.", "silent");
+    });
+    renderView({ requestSet });
+    await startRun(user);
+    expect(await screen.findByText(PAUSED_SILENT)).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting")).toHaveLength(3);
+    expect(requestSet).toHaveBeenCalledTimes(1);
+  });
+
+  it("continues a paused run once the source tab is open, without saving finished sets again", async () => {
+    const user = userEvent.setup();
+    const holder: { again?: (next: { sourceOpen: boolean }) => void } = {};
+    let first = true;
+    const requestSet = vi.fn(async (url: string) => {
+      if (first) {
+        first = false;
+        holder.again?.({ sourceOpen: false });
+      }
+      return setPageFor(url);
+    });
+    const view = renderView({ requestSet });
+    holder.again = view.again;
+    await startRun(user);
+    await screen.findByText(PAUSED_CLOSED);
+    expect(data.importCapturedSet).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+
+    view.again({ sourceOpen: true });
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(3));
+    expect(requestSet.mock.calls.map((c) => c[0])).toEqual([
+      `${SOURCE}/Checklist.cfm/sid/501234/2031-Sample-Series-One`,
+      `${SOURCE}/Checklist.cfm/sid/201/2031-Sample-Series-One-Alpha`,
+      `${SOURCE}/Checklist.cfm/sid/202/2031-Sample-Series-One-Beta`,
+    ]);
+    await waitFor(() => expect(screen.getAllByText("Saved")).toHaveLength(3));
+    expect(screen.queryByText(PAUSED_CLOSED)).not.toBeInTheDocument();
+  });
+
+  it("stops quietly when the screen is closed in the middle of a run", async () => {
+    const user = userEvent.setup();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    let rejectRead!: (e: Error) => void;
+    const requestSet = vi.fn(
+      () =>
+        new Promise<PageCapture>((_, reject) => {
+          rejectRead = reject;
+        }),
+    );
+    const { unmount } = renderView({ requestSet });
+    await startRun(user);
+    await waitFor(() => expect(requestSet).toHaveBeenCalledTimes(1));
+    unmount();
+    // The channel rejects what is pending when the screen goes away.
+    rejectRead(new Error("The capture screen was closed."));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(requestSet).toHaveBeenCalledTimes(1);
+    expect(data.importCapturedSet).not.toHaveBeenCalled();
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+    process.off("unhandledRejection", unhandled);
+    errors.mockRestore();
   });
 
   it("asks for a brand when none can be derived and requires it before adding", async () => {
@@ -257,9 +403,9 @@ describe("CaptureProductView", () => {
     expect(add).toBeEnabled();
     await user.click(add);
     await user.click(screen.getByRole("button", { name: "Add sets" }));
-    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(3), { timeout: 6000 });
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(3));
     expect(data.importCapturedSet.mock.calls[1][0].details).toMatchObject({ brand: "Sample", product_line: "Series One" });
-  }, 10000);
+  });
 
   it("does not ask for a brand when one is known", async () => {
     renderView();
@@ -279,5 +425,33 @@ describe("CaptureProductView", () => {
     await screen.findByText("<img src=x onerror=alert(1)>");
     expect(container.querySelector("img")).toBeNull();
     expect(within(container).getAllByRole("checkbox").length).toBeGreaterThan(0);
+  });
+});
+
+describe("CaptureProductView default gap", () => {
+  it("waits one second between sets before the next read starts", async () => {
+    const requestSet = vi.fn(async (url: string) => setPageFor(url));
+    render(<CaptureProductView page={product()} requestSet={requestSet} sourceOpen />);
+    const add = await addButton(3);
+    // Fake timers start after the screen has loaded, so only the run's own timers are controlled.
+    vi.useFakeTimers();
+    fireEvent.click(add);
+    fireEvent.click(screen.getByRole("button", { name: "Add sets" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(requestSet).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(999);
+    });
+    expect(requestSet).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(requestSet).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(requestSet).toHaveBeenCalledTimes(3);
   });
 });

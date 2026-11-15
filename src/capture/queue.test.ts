@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { cardRow, checklistPage } from "@/capture/fixtures";
+import { cardRow, checklistPage, productPage } from "@/capture/fixtures";
+import { SourceGoneError } from "@/capture/useCaptureChannel";
 import type { PageCapture } from "@/capture/types";
 import type { SetDetails } from "@/capture/set-details";
 import { runQueue, type QueueDeps, type QueueItem } from "./queue";
@@ -19,7 +20,7 @@ const item = (key: string, over: Partial<QueueItem> = {}): QueueItem => ({
   label: key,
   url: `https://source.example/Checklist.cfm/sid/${key}`,
   details,
-  sourceRef: key,
+  sourceRef: "501234",
   state: "waiting",
   message: null,
   ...over,
@@ -57,7 +58,7 @@ describe("runQueue", () => {
     const deps = makeDeps();
     const changes: QueueItem[][] = [];
     const result = await runQueue([item("1"), item("2")], opts, deps, (i) => changes.push(i));
-    expect(result).toBe("finished");
+    expect(result.outcome).toBe("finished");
     expect(deps.log).toEqual([
       "read https://source.example/Checklist.cfm/sid/1",
       "save",
@@ -78,7 +79,7 @@ describe("runQueue", () => {
     expect(deps.save).toHaveBeenCalledWith(
       expect.objectContaining({
         details,
-        sourceRef: "1",
+        sourceRef: "501234",
         // The address the page reports, as the single-set screen saves it.
         sourceUrl: goodPage().url,
         addToMySets: true,
@@ -118,7 +119,7 @@ describe("runQueue", () => {
     const deps = makeDeps({ requestSet });
     const changes: QueueItem[][] = [];
     const result = await runQueue([item("1"), item("2")], opts, deps, (i) => changes.push(i));
-    expect(result).toBe("finished");
+    expect(result.outcome).toBe("finished");
     const last = changes[changes.length - 1];
     expect(last[0]).toMatchObject({ state: "failed", message: "The page took too long to read." });
     expect(last[1].state).toBe("saved");
@@ -134,7 +135,7 @@ describe("runQueue", () => {
       }),
     });
     const changes: QueueItem[][] = [];
-    await expect(runQueue([item("1"), item("2")], opts, deps, (i) => changes.push(i))).resolves.toBe("finished");
+    await expect(runQueue([item("1"), item("2")], opts, deps, (i) => changes.push(i))).resolves.toMatchObject({ outcome: "finished" });
     const last = changes[changes.length - 1];
     expect(last[0].state).toBe("failed");
     expect(last[1]).toMatchObject({ state: "failed", message: "boom" });
@@ -175,24 +176,93 @@ describe("runQueue", () => {
     });
     const changes: QueueItem[][] = [];
     const result = await runQueue([item("1"), item("2"), item("3")], opts, deps, (i) => changes.push(i));
-    expect(result).toBe("paused");
+    expect(result.outcome).toBe("paused");
     expect(deps.requestSet).toHaveBeenCalledTimes(1);
     expect(changes[changes.length - 1].map((i) => i.state)).toEqual(["saved", "waiting", "waiting"]);
   });
 
-  it("puts a set back to waiting and pauses when the tab closes during its read", async () => {
-    let open = true;
+  it("puts the set back to waiting and pauses when its read says the tab was closed", async () => {
     const deps = makeDeps({
-      isSourceOpen: () => open,
       requestSet: vi.fn(async () => {
-        open = false;
-        throw new Error("The page you captured from was closed.");
+        throw new SourceGoneError("The page you captured from was closed.", "closed");
+      }),
+    });
+    const changes: QueueItem[][] = [];
+    const result = await runQueue([item("1"), item("2"), item("3")], opts, deps, (i) => changes.push(i));
+    expect(result).toEqual({ outcome: "paused", reason: "closed", message: "The page you captured from was closed." });
+    expect(deps.requestSet).toHaveBeenCalledTimes(1);
+    expect(deps.save).not.toHaveBeenCalled();
+    expect(changes[changes.length - 1].map((i) => [i.state, i.message])).toEqual([
+      ["waiting", null],
+      ["waiting", null],
+      ["waiting", null],
+    ]);
+  });
+
+  it("pauses the same way when the tab stops answering, instead of waiting out every later set", async () => {
+    const deps = makeDeps({
+      requestSet: vi.fn(async () => {
+        throw new SourceGoneError("The source tab stopped answering.", "silent");
       }),
     });
     const changes: QueueItem[][] = [];
     const result = await runQueue([item("1"), item("2")], opts, deps, (i) => changes.push(i));
-    expect(result).toBe("paused");
+    expect(result).toEqual({ outcome: "paused", reason: "silent", message: "The source tab stopped answering." });
+    expect(deps.requestSet).toHaveBeenCalledTimes(1);
+    expect(deps.save).not.toHaveBeenCalled();
     expect(changes[changes.length - 1].map((i) => i.state)).toEqual(["waiting", "waiting"]);
+  });
+
+  it("fails only the one set on a plain error and reads the next", async () => {
+    const requestSet = vi
+      .fn<QueueDeps["requestSet"]>()
+      .mockRejectedValueOnce(new Error("The source page said no."))
+      .mockResolvedValueOnce(goodPage());
+    const deps = makeDeps({ requestSet });
+    const changes: QueueItem[][] = [];
+    const result = await runQueue([item("1"), item("2")], opts, deps, (i) => changes.push(i));
+    expect(result.outcome).toBe("finished");
+    expect(requestSet).toHaveBeenCalledTimes(2);
+    expect(changes[changes.length - 1].map((i) => i.state)).toEqual(["failed", "saved"]);
+  });
+
+  it("does not save a page that is not a set's checklist", async () => {
+    const deps = makeDeps({ requestSet: vi.fn(async () => productPage({ inserts: [{ name: "Alpha" }] })) });
+    const changes: QueueItem[][] = [];
+    await runQueue([item("1")], opts, deps, (i) => changes.push(i));
+    expect(deps.save).not.toHaveBeenCalled();
+    expect(changes[changes.length - 1][0]).toMatchObject({ state: "failed", message: "That page isn't a set's checklist." });
+  });
+
+  it("does not save a different set's page under the requested set", async () => {
+    const other = checklistPage({
+      url: "https://source.example/Checklist.cfm/sid/999/Other-Set",
+      rows: [cardRow({ number: "1", people: ["Ann Archer"] })],
+    });
+    const noNumber = checklistPage({
+      url: "https://source.example/Checklist.cfm/Other-Set",
+      rows: [cardRow({ number: "1", people: ["Ann Archer"] })],
+    });
+    const pages = [other, noNumber];
+    const deps = makeDeps({ requestSet: vi.fn(async () => pages.shift()!) });
+    const changes: QueueItem[][] = [];
+    await runQueue([item("1"), item("2")], opts, deps, (i) => changes.push(i));
+    expect(deps.save).not.toHaveBeenCalled();
+    const last = changes[changes.length - 1];
+    expect(last[0]).toMatchObject({ state: "failed", message: "The source tab returned a different set's page." });
+    expect(last[1]).toMatchObject({ state: "failed", message: "The source tab returned a different set's page." });
+  });
+
+  it("saves a page whose source number matches the request", async () => {
+    const deps = makeDeps();
+    await runQueue([item("1", { sourceRef: "501234" })], opts, deps, () => {});
+    expect(deps.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not compare numbers for a set that has none", async () => {
+    const deps = makeDeps();
+    await runQueue([item("1", { sourceRef: null })], opts, deps, () => {});
+    expect(deps.save).toHaveBeenCalledTimes(1);
   });
 
   it("leaves finished rows alone and only runs waiting ones", async () => {

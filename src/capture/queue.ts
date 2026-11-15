@@ -1,6 +1,7 @@
-import { captureStatus, cardsToSave, readChecklist, type CaptureStatus } from "@/capture/reader";
+import { captureStatus, cardsToSave, classifyPage, readChecklist, type CaptureStatus } from "@/capture/reader";
 import type { SetDetails } from "@/capture/set-details";
 import type { PageCapture } from "@/capture/types";
+import { SourceGoneError } from "@/capture/useCaptureChannel";
 import type { importCapturedSet } from "@/data/library-capture";
 
 export type QueueState = "waiting" | "reading" | "saved" | "failed" | "skipped";
@@ -24,7 +25,18 @@ export interface QueueDeps {
 
 // The source tab paces its own page reads; this gap keeps one set from starting right on the
 // heels of the last.
-const GAP_MS = 1000;
+export const GAP_MS = 1000;
+
+export interface QueueOptions {
+  includeVariations: boolean;
+  addToMySets: boolean;
+  // Defaults to GAP_MS; tests shorten it.
+  gapMs?: number;
+}
+
+export type QueueResult =
+  | { outcome: "finished" }
+  | { outcome: "paused"; reason: "closed" | "silent"; message: string };
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const messageOf = (error: unknown) => (error instanceof Error && error.message ? error.message : "Something went wrong");
@@ -43,11 +55,17 @@ function whyNotSaved(status: CaptureStatus, pages: { total: number; read: number
 
 async function processItem(
   item: QueueItem,
-  opts: { includeVariations: boolean; addToMySets: boolean },
+  opts: QueueOptions,
   deps: QueueDeps,
 ): Promise<Pick<QueueItem, "state" | "message">> {
   const page = await deps.requestSet(item.url);
+  // The saved set takes its name and number from the request, so a page for anything else must
+  // never be saved under them.
+  if (classifyPage(page) !== "checklist") return { state: "failed", message: "That page isn't a set's checklist." };
   const checklist = readChecklist(page);
+  if (item.sourceRef !== null && checklist.sourceRef !== item.sourceRef) {
+    return { state: "failed", message: "The source tab returned a different set's page." };
+  }
   const status = captureStatus(checklist);
   if (!status.canSave) return { state: "failed", message: whyNotSaved(status, checklist.pages) };
 
@@ -64,14 +82,14 @@ async function processItem(
   return { state: "saved", message: `${data.added} ${plural(data.added, "card", "cards")}` };
 }
 
-// One set at a time, in order: the next read starts only after the last set is saved. A closed
-// source tab stops the run and leaves the rest waiting so it can be picked up again.
+// One set at a time, in order: the next read starts only after the last set is saved. A source
+// tab that is closed or silent stops the run and leaves the rest waiting so it can be picked up again.
 export async function runQueue(
   items: QueueItem[],
-  opts: { includeVariations: boolean; addToMySets: boolean },
+  opts: QueueOptions,
   deps: QueueDeps,
   onChange: (items: QueueItem[]) => void,
-): Promise<"finished" | "paused"> {
+): Promise<QueueResult> {
   let current = items;
   const update = (index: number, patch: Partial<QueueItem>) => {
     current = current.map((it, i) => (i === index ? { ...it, ...patch } : it));
@@ -80,25 +98,27 @@ export async function runQueue(
 
   for (let index = 0; index < current.length; index++) {
     if (current[index].state !== "waiting") continue;
-    if (!deps.isSourceOpen()) return "paused";
+    if (!deps.isSourceOpen()) {
+      return { outcome: "paused", reason: "closed", message: "The page you captured from was closed." };
+    }
 
     update(index, { state: "reading", message: null });
     try {
       update(index, await processItem(current[index], opts, deps));
     } catch (error) {
-      // A read that fails because the tab went away is not the set's fault; it goes back to waiting.
-      if (!deps.isSourceOpen()) {
+      if (error instanceof SourceGoneError) {
+        // The tab, not the set, is the problem; the set goes back to waiting for another try.
         update(index, { state: "waiting", message: null });
-        return "paused";
+        return { outcome: "paused", reason: error.reason, message: error.message };
       }
       update(index, { state: "failed", message: messageOf(error) });
     }
 
     try {
-      await deps.pause(GAP_MS);
+      await deps.pause(opts.gapMs ?? GAP_MS);
     } catch {
       // The gap is only politeness; failing to wait must not stop the run.
     }
   }
-  return "finished";
+  return { outcome: "finished" };
 }

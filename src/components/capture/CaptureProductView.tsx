@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { readProduct, type CapturedProduct, type EntryGroup, type ProductEntry } from "@/capture/reader";
-import { runQueue, type QueueDeps, type QueueItem, type QueueState } from "@/capture/queue";
+import { GAP_MS, runQueue, type QueueDeps, type QueueItem, type QueueResult, type QueueState } from "@/capture/queue";
 import { detailsForBase, detailsForEntry, type SetDetails } from "@/capture/set-details";
 import type { PageCapture } from "@/capture/types";
 import { findSetsBySourceRefs, importCapturedSet, listBrands, type LibraryRef } from "@/data/library-capture";
@@ -38,7 +38,8 @@ const STATE_TEXT: Record<QueueState, string> = {
   skipped: "Skipped",
 };
 
-const PAUSED_TEXT = "The source tab was closed. Open the product's page there and click Capture set again.";
+const ADVICE = "Open the product's page there and click Capture set again. Sets already added will show as In library.";
+const PAUSED_TEXT = { closed: `The source tab was closed. ${ADVICE}`, silent: `The source tab stopped answering. ${ADVICE}` };
 
 const plural = (n: number) => `${n} ${n === 1 ? "set" : "sets"}`;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong");
@@ -120,10 +121,12 @@ function ProductView({
   product,
   requestSet,
   sourceOpen,
+  gapMs,
 }: {
   product: CapturedProduct;
   requestSet: (url: string) => Promise<PageCapture>;
   sourceOpen: boolean;
+  gapMs: number;
 }) {
   const { reload } = useMySets();
   const rows = useMemo(() => rowsOf(product), [product]);
@@ -137,7 +140,7 @@ function ProductView({
   const [confirming, setConfirming] = useState(false);
   const [items, setItems] = useState<QueueItem[] | null>(null);
   const [running, setRunning] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState<"closed" | "silent" | null>(null);
 
   // The queue is one run at a time; the ref closes the gap before the state update lands.
   const runningRef = useRef(false);
@@ -197,26 +200,17 @@ function ProductView({
       if (runningRef.current) return;
       runningRef.current = true;
       setRunning(true);
-      setPaused(false);
+      setPaused(null);
       const deps: QueueDeps = {
-        requestSet: async (url) => {
-          try {
-            return await requestSet(url);
-          } catch (error) {
-            // The channel flips "source open" and rejects together; yielding lets that render land
-            // first so a closed tab reads as a pause, not as this set failing.
-            await wait(0);
-            throw error;
-          }
-        },
+        requestSet,
         save: importCapturedSet,
         isSourceOpen: () => mountedRef.current && sourceOpenRef.current,
         pause: wait,
       };
-      let outcome: "finished" | "paused" = "finished";
+      let result: QueueResult = { outcome: "finished" };
       let latest = list;
       try {
-        outcome = await runQueue(list, { includeVariations, addToMySets: addToMine }, deps, (next) => {
+        result = await runQueue(list, { includeVariations, addToMySets: addToMine, gapMs }, deps, (next) => {
           latest = next;
           if (mountedRef.current) setItems(next);
         });
@@ -227,7 +221,7 @@ function ProductView({
         runningRef.current = false;
         if (mountedRef.current) {
           setRunning(false);
-          setPaused(outcome === "paused");
+          setPaused(result.outcome === "paused" ? result.reason : null);
         }
       }
       if (addToMine && latest.some((i) => i.state === "saved") && mountedRef.current) {
@@ -238,7 +232,7 @@ function ProductView({
         }
       }
     },
-    [requestSet, includeVariations, addToMine, reload],
+    [requestSet, includeVariations, addToMine, reload, gapMs],
   );
 
   function start() {
@@ -311,7 +305,7 @@ function ProductView({
 
           {loaded && (
             <div className="space-y-4">
-              {[{ title: "Inserts", groups: ["base", "insert"] }, ...OPTIONAL_GROUPS.map((g) => ({ title: g.label, groups: [g.group] }))].map(
+              {[{ title: "Base set", groups: ["base"] }, { title: "Inserts", groups: ["insert"] }, ...OPTIONAL_GROUPS.map((g) => ({ title: g.label, groups: [g.group] }))].map(
                 ({ title, groups }) => {
                   const visible = rows.filter((r) => groups.includes(r.group) && isVisible(r));
                   if (visible.length === 0) return null;
@@ -368,7 +362,7 @@ function ProductView({
           </ul>
           {paused && (
             <p role="alert" className="text-sm text-destructive">
-              {PAUSED_TEXT}
+              {PAUSED_TEXT[paused]}
             </p>
           )}
           {!running && (failed > 0 || waiting > 0) && (
@@ -386,10 +380,13 @@ export function CaptureProductView({
   page,
   requestSet,
   sourceOpen,
+  gapMs = GAP_MS,
 }: {
   page: PageCapture;
   requestSet: (url: string) => Promise<PageCapture>;
   sourceOpen: boolean;
+  // Only tests change this.
+  gapMs?: number;
 }) {
   // The page came from another site, so a shape this reader cannot follow must not blank the screen.
   const product = useMemo(() => {
@@ -402,5 +399,5 @@ export function CaptureProductView({
 
   if (!product) return <p>Couldn't read this page.</p>;
   // Keyed by address so capturing the same product again keeps its queue, and another product starts fresh.
-  return <ProductView key={page.url} product={product} requestSet={requestSet} sourceOpen={sourceOpen} />;
+  return <ProductView key={page.url} product={product} requestSet={requestSet} sourceOpen={sourceOpen} gapMs={gapMs} />;
 }

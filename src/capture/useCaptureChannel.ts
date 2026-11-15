@@ -8,6 +8,18 @@ const READY_GIVE_UP_MS = 5 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 120_000;
 const WATCH_EVERY_MS = 1000;
 
+// Says the source tab itself is gone or silent (not that one page failed), so a caller can stop
+// asking it for more instead of failing every remaining request in turn.
+export class SourceGoneError extends Error {
+  readonly reason: "closed" | "silent";
+
+  constructor(message: string, reason: "closed" | "silent" = "closed") {
+    super(message);
+    this.reason = reason;
+    this.name = "SourceGoneError";
+  }
+}
+
 interface Pending {
   resolve: (page: PageCapture) => void;
   reject: (error: Error) => void;
@@ -99,7 +111,7 @@ export function useCaptureChannel(): {
       setSourceOpen(open);
       if (open) return;
       for (const id of [...requests.keys()]) {
-        settle(id, (p) => p.reject(new Error("The page you captured from was closed.")));
+        settle(id, (p) => p.reject(new SourceGoneError("The page you captured from was closed.")));
       }
     }, WATCH_EVERY_MS);
 
@@ -121,7 +133,7 @@ export function useCaptureChannel(): {
       new Promise<PageCapture>((resolve, reject) => {
         const target = originRef.current;
         if (!opener || opener.closed) {
-          reject(new Error("The page you captured from was closed."));
+          reject(new SourceGoneError("The page you captured from was closed."));
           return;
         }
         if (!target) {
@@ -131,7 +143,7 @@ export function useCaptureChannel(): {
         const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
         const timer = setTimeout(() => {
           pending.current.delete(id);
-          reject(new Error("The page took too long to read."));
+          reject(new SourceGoneError("The source tab stopped answering.", "silent"));
         }, REQUEST_TIMEOUT_MS);
         pending.current.set(id, { resolve, reject, timer });
         opener.postMessage({ type: MSG.read, id, url }, target);
