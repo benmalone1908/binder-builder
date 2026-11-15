@@ -151,6 +151,25 @@ describe("CaptureSetView", () => {
     expect(screen.getByRole("button", { name: "Add to library" })).toBeDisabled();
   });
 
+  it("cannot be fooled by a repeated row, and says how many were ignored", async () => {
+    const repeated = [
+      cardRow({ number: "1", people: ["Ann Archer"] }),
+      cardRow({ number: "2", people: ["Bob Baker"] }),
+      cardRow({ number: "2", people: ["Bob Baker"] }),
+      cardRow({ number: "3", people: ["Cy Cole"] }),
+    ];
+    renderView(page({ rows: repeated, total: 4 }));
+    expect(await screen.findByText("3 of 4 cards · read 1 of 1 pages · 1 repeated row ignored")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("1 is missing");
+    expect(screen.getByRole("button", { name: "Add to library" })).toBeDisabled();
+  });
+
+  it("says rows, in the plural, when several repeat", async () => {
+    const repeated = [cardRow({ number: "1", people: ["Ann Archer"] }), cardRow({ number: "1", people: ["Ann Archer"] }), cardRow({ number: "1", people: ["Ann Archer"] })];
+    renderView(page({ rows: repeated, total: 1 }));
+    expect(await screen.findByText(/· complete · 2 repeated rows ignored/)).toBeInTheDocument();
+  });
+
   it("refuses a capture with a failed page and names the page", async () => {
     renderView(page({ pages: { param: "PageIndex", total: 4, read: 3, failed: [3] } }));
     expect(await screen.findByText("Couldn't read page 3.")).toHaveAttribute("role", "alert");

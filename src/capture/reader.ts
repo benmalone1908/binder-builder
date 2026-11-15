@@ -122,8 +122,15 @@ export function readChecklist(page: PageCapture): CapturedChecklist {
   };
 }
 
+// A card's identity: the database treats the same number and player as one card, so counting
+// and saving must agree on it.
+export const cardKey = (c: CapturedCard) =>
+  `${c.card_number.trim().toLowerCase()}\u0000${c.player_name.trim().toLowerCase()}`;
+
 export interface CaptureStatus {
   listed: number;
+  // Rows beyond the first of each card, which the database would quietly drop.
+  duplicates: number;
   variations: number;
   expected: number | null;
   short: number;
@@ -133,8 +140,10 @@ export interface CaptureStatus {
 }
 
 export function captureStatus(checklist: CapturedChecklist): CaptureStatus {
-  const listed = checklist.cards.filter((c) => !c.variation).length;
-  const variations = checklist.cards.length - listed;
+  const nonVariations = checklist.cards.filter((c) => !c.variation);
+  const listed = new Set(nonVariations.map(cardKey)).size;
+  const duplicates = nonVariations.length - listed;
+  const variations = checklist.cards.length - nonVariations.length;
   const expected = checklist.expectedTotal;
   const failedPages = checklist.pages.failed;
   // A page the button never reported on is as bad as one it reported failing.
@@ -142,6 +151,7 @@ export function captureStatus(checklist: CapturedChecklist): CaptureStatus {
   const short = expected === null ? 0 : Math.max(0, expected - listed);
   return {
     listed,
+    duplicates,
     variations,
     expected,
     short,
@@ -155,19 +165,26 @@ export function cardsToSave(
   checklist: CapturedChecklist,
   includeVariations: boolean,
 ): { cards: CapturedCard[]; leftOut: number } {
-  if (!includeVariations) return { cards: checklist.cards.filter((c) => !c.variation), leftOut: 0 };
-
-  const key = (c: CapturedCard) => `${c.card_number.trim().toLowerCase()}\u0000${c.player_name.trim().toLowerCase()}`;
   const seen = new Set<string>();
+  const seenBase = new Set<string>();
   const cards: CapturedCard[] = [];
   let leftOut = 0;
   for (const c of checklist.cards) {
-    // Only a variation can be dropped; the original is always kept, so it never loses to a later duplicate.
-    if (c.variation && seen.has(key(c))) {
-      leftOut++;
+    const key = cardKey(c);
+    if (c.variation) {
+      if (!includeVariations) continue;
+      // Only a variation can be dropped for sharing a card's identity; the original is always kept, so it never loses to a later duplicate.
+      if (seen.has(key)) {
+        leftOut++;
+        continue;
+      }
+    } else if (seenBase.has(key)) {
+      // A repeated row of the same card; the first one is enough.
       continue;
+    } else {
+      seenBase.add(key);
     }
-    seen.add(key(c));
+    seen.add(key);
     cards.push(c);
   }
   return { cards, leftOut };

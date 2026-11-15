@@ -197,6 +197,16 @@ describe("captureStatus", () => {
     expect(s).toMatchObject({ listed: 352, short: 0, complete: false, canSave: true });
   });
 
+  it("counts distinct cards, so a repeated row cannot make up for a missing one", () => {
+    const repeated = [card("1", "Ada Vale"), card("2", "Bo Tran"), card("2", " bo tran "), card("3", "Cy Dunn")];
+    const s = captureStatus(checklist({ cards: repeated, expectedTotal: 4 }));
+    expect(s).toMatchObject({ listed: 3, duplicates: 1, short: 1, complete: false, canSave: false });
+  });
+
+  it("reports no duplicates for a clean capture", () => {
+    expect(captureStatus(checklist({ cards: cards(5), expectedTotal: 5 })).duplicates).toBe(0);
+  });
+
   it("cannot save an empty capture", () => {
     expect(captureStatus(checklist({ cards: [], expectedTotal: null })).canSave).toBe(false);
   });
@@ -220,6 +230,14 @@ describe("cardsToSave", () => {
     const out = cardsToSave(checklist({ cards }), true);
     expect(out.cards.map((c) => c.card_number)).toEqual(["1", "2", "2b"]);
     expect(out.leftOut).toBe(1);
+  });
+
+  it("sends each card identity once, with or without variations", () => {
+    const repeated = [card("1", "Ada Vale"), card("1", " ADA vale "), card("2", "Bo Tran")];
+    expect(cardsToSave(checklist({ cards: repeated }), false).cards.map((c) => c.card_number)).toEqual(["1", "2"]);
+    const withVariations = cardsToSave(checklist({ cards: repeated }), true);
+    expect(withVariations.cards.map((c) => c.card_number)).toEqual(["1", "2"]);
+    expect(withVariations.leftOut).toBe(0);
   });
 
   it("ignores case and surrounding whitespace in the card number when matching", () => {

@@ -4,13 +4,14 @@ import type { CapturePages } from "@/capture/types";
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export function CaptureCountLine({ status, pages }: { status: CaptureStatus; pages: CapturePages }) {
-  const { listed, variations, expected, short, failedPages, complete } = status;
+  const { listed, duplicates, variations, expected, short, failedPages, complete } = status;
 
   let line = `${listed}${expected === null ? "" : ` of ${expected}`} ${plural(listed, "card", "cards")}`;
   if (variations > 0) line += ` plus ${variations} ${plural(variations, "variation", "variations")}`;
   line += ` · read ${pages.read} of ${pages.total} pages`;
   if (complete) line += " · complete";
   else if (expected === null) line += " · couldn't check the total";
+  if (duplicates > 0) line += ` · ${duplicates} repeated ${plural(duplicates, "row", "rows")} ignored`;
 
   // A page the button never reported on is as unreadable as one it reported failing.
   const unreported = failedPages.length === 0 && pages.read < pages.total;
