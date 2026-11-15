@@ -1,32 +1,30 @@
 import { useEffect, useState } from "react";
 import { useCaptureChannel } from "@/capture/useCaptureChannel";
-import { classifyPage, readProduct } from "@/capture/reader";
+import { classifyPage } from "@/capture/reader";
 import type { PageCapture } from "@/capture/types";
 import { CaptureButtonPanel } from "@/components/admin/CaptureButtonPanel";
+import { CaptureProductView } from "@/components/capture/CaptureProductView";
 import { CaptureSetView } from "@/components/capture/CaptureSetView";
 
-// Task 8 replaces this one with the real view.
-function CaptureProductView({ page }: { page: PageCapture }) {
-  const product = readProduct(page);
-  return (
-    <div>
-      <h2 className="text-lg font-semibold">{product.productName}</h2>
-      <p className="text-sm text-muted-foreground">{product.entries.length} sets</p>
-    </div>
-  );
-}
-
-function Received({ page }: { page: PageCapture }) {
+function Received({
+  page,
+  requestSet,
+  sourceOpen,
+}: {
+  page: PageCapture;
+  requestSet: (url: string) => Promise<PageCapture>;
+  sourceOpen: boolean;
+}) {
   const kind = classifyPage(page);
   if (kind === "checklist") return <CaptureSetView page={page} />;
-  if (kind === "product") return <CaptureProductView page={page} />;
+  if (kind === "product") return <CaptureProductView page={page} requestSet={requestSet} sourceOpen={sourceOpen} />;
   return <p>This doesn't look like a checklist or a product's list of sets.</p>;
 }
 
 const STILL_WAITING_MS = 20_000;
 
 export default function AdminCapture() {
-  const { status, page } = useCaptureChannel();
+  const { status, page, sourceOpen, requestSet } = useCaptureChannel();
   const [slow, setSlow] = useState(false);
 
   // The hook can stay in "waiting" for good when the read fails on the other tab, so the
@@ -70,7 +68,7 @@ export default function AdminCapture() {
           <CaptureButtonPanel />
         </div>
       )}
-      {status === "received" && page && <Received page={page} />}
+      {status === "received" && page && <Received page={page} requestSet={requestSet} sourceOpen={sourceOpen} />}
     </div>
   );
 }

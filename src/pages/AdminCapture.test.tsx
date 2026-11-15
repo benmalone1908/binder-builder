@@ -19,6 +19,14 @@ vi.mock("@/components/capture/CaptureSetView", () => ({
   CaptureSetView: ({ page }: { page: PageCapture }) => <p>set view: {page.headings[0]}</p>,
 }));
 
+vi.mock("@/components/capture/CaptureProductView", () => ({
+  CaptureProductView: ({ page, requestSet, sourceOpen }: { page: PageCapture; requestSet: unknown; sourceOpen: boolean }) => (
+    <p>
+      product view: {page.headings[0]} · {String(requestSet === channel.value.requestSet)} · {String(sourceOpen)}
+    </p>
+  ),
+}));
+
 import AdminCapture from "./AdminCapture";
 
 function show(status: ChannelStatus, page: PageCapture | null = null) {
@@ -84,9 +92,8 @@ describe("AdminCapture", () => {
     expect(screen.getByText("set view: 2031 Sample Series One")).toBeInTheDocument();
   });
 
-  it("hands a product page to the product view", () => {
+  it("hands a product page to the product view with the channel's request function and source state", () => {
     show("received", productPage({ inserts: [{ name: "Alpha" }, { name: "Beta" }] }));
-    expect(screen.getByText(/2031 Sample Series One/)).toBeInTheDocument();
-    expect(screen.getByText(/2 sets/)).toBeInTheDocument();
+    expect(screen.getByText("product view: 2031 Sample Series One · true · true")).toBeInTheDocument();
   });
 });
