@@ -37,8 +37,9 @@ export default function AdminCapture() {
   }, [status]);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Capture a set</h1>
+    // The button opens this screen as a compact window with no app header, so it lays itself out.
+    <main className="mx-auto max-w-2xl space-y-6 p-4">
+      <h1 className="text-xl font-bold">Capture a set</h1>
       {status === "no-opener" && (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
@@ -46,6 +47,10 @@ export default function AdminCapture() {
             set's page on the source site.
           </p>
           <CaptureButtonPanel />
+          {/* Opened directly there is nothing to lose, and without the header this is the only way on. */}
+          <a href="/admin" className="inline-block text-sm underline underline-offset-4">
+            Back to Admin
+          </a>
         </div>
       )}
       {status === "waiting" && (
@@ -74,6 +79,6 @@ export default function AdminCapture() {
           <Received page={page} requestSet={requestSet} sourceOpen={sourceOpen} />
         </>
       )}
-    </div>
+    </main>
   );
 }

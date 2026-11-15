@@ -70,6 +70,16 @@ describe("AdminCapture", () => {
     expect(screen.getByRole("link", { name: "Capture set" })).toBeInTheDocument();
   });
 
+  it("gives a way back to Admin when the tab was opened directly, since the screen has no app header", () => {
+    show("no-opener");
+    expect(screen.getByRole("link", { name: "Back to Admin" })).toHaveAttribute("href", "/admin");
+  });
+
+  it("offers no way back while a capture is on screen, so the small window is not navigated away", () => {
+    show("received", checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }));
+    expect(screen.queryByRole("link", { name: "Back to Admin" })).not.toBeInTheDocument();
+  });
+
   it("says it is reading while waiting", () => {
     show("waiting");
     expect(screen.getByText("Reading the page you clicked on…")).toBeInTheDocument();

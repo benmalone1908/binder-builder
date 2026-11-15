@@ -32,7 +32,7 @@ export interface PageCapture {
 
 // Bumped whenever the button's code changes, so the capture screen can tell an admin to
 // replace an out-of-date bookmark.
-export const BUTTON_VERSION = 2;
+export const BUTTON_VERSION = 3;
 
 export const MSG = {
   ready: "bindered:ready",

@@ -95,10 +95,9 @@ const App = () => (
           <Route
             path="/admin/capture"
             element={
+              // No AppShell: the Capture set button opens this route as a compact window of its own.
               <ProtectedRoute adminOnly>
-                <AppShell headerSlot={<FindCard />}>
-                  <AdminCapture />
-                </AppShell>
+                <AdminCapture />
               </ProtectedRoute>
             }
           />

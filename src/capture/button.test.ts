@@ -75,7 +75,13 @@ describe("capture button", () => {
 
   it("opens the capture screen at once and sends one page when the screen is ready", async () => {
     const { posted, open } = start();
-    expect(open).toHaveBeenCalledWith(`${APP}/admin/capture`, "bindered_capture");
+    // A compact window beside the page, not a full tab: the page stays in view while sets are read.
+    const [url, name, features] = open.mock.calls[0];
+    expect(url).toBe(`${APP}/admin/capture`);
+    expect(name).toBe("bindered_capture");
+    expect(features).toMatch(/\bpopup\b/);
+    expect(features).toMatch(/\bwidth=600\b/);
+    expect(features).toMatch(/\bheight=760\b/);
     send(APP, { type: MSG.ready });
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ type: MSG.page, version: BUTTON_VERSION });

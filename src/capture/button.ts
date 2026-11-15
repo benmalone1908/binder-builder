@@ -197,10 +197,14 @@ const BUTTON_SOURCE = String.raw`(function (APP, VERSION, MSG) {
     return next();
   }
 
-  // The new tab has to open inside the click itself, or the browser blocks it.
-  var w = window.open(APP + '${CAPTURE_PATH}', 'bindered_capture');
+  // The window has to open inside the click itself, or the browser blocks it. It is a compact
+  // window at the right of the screen so the page it reads from stays in view beside it.
+  var scr = window.screen || {};
+  var winLeft = (scr.availLeft || 0) + Math.max(0, (scr.availWidth || 0) - 620);
+  var winTop = (scr.availTop || 0) + 40;
+  var w = window.open(APP + '${CAPTURE_PATH}', 'bindered_capture', 'popup=yes,width=600,height=760,left=' + winLeft + ',top=' + winTop);
   if (!w) {
-    alert('Bindered: the browser blocked the new tab. Allow pop-ups for this site, then click the button again.');
+    alert('Bindered: the browser blocked the capture window. Allow pop-ups for this site, then click the button again.');
     return;
   }
 
