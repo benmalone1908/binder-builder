@@ -194,6 +194,8 @@ function ProductView({
   };
 
   const chosen = rows.filter((row) => isVisible(row) && isChecked(row));
+  // Hidden groups are cleared too, so a tick made earlier cannot come back when its group is shown again.
+  const clearAll = () => setToggles(Object.fromEntries(rows.map((row) => [row.key, false])));
   const brandReady = brandKnown || pickedBrand.trim() !== "";
   const loaded = brands !== null && inLibrary !== null;
 
@@ -314,6 +316,9 @@ function ProductView({
 
           {loaded && (
             <div className="space-y-4">
+              <Button variant="outline" size="sm" onClick={clearAll} disabled={!rows.some(isChecked)}>
+                Clear all
+              </Button>
               {[{ title: "Base set", groups: ["base"] }, { title: "Inserts", groups: ["insert"] }, ...OPTIONAL_GROUPS.map((g) => ({ title: g.label, groups: [g.group] }))].map(
                 ({ title, groups }) => {
                   const visible = rows.filter((r) => groups.includes(r.group) && isVisible(r));

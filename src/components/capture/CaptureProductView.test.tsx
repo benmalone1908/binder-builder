@@ -124,6 +124,40 @@ describe("CaptureProductView", () => {
     expect(screen.getByRole("button", { name: "Add 3 sets" })).toBeInTheDocument();
   });
 
+  it("unticks everything with Clear all, so only what is ticked afterwards is added", async () => {
+    const user = userEvent.setup();
+    const { requestSet } = renderView();
+    await screen.findByText("Alpha");
+    await user.click(checkbox("Insert parallels (1)"));
+    await user.click(checkbox("Alpha Gold"));
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(checkbox(/Base set/)).not.toBeChecked();
+    expect(checkbox("Alpha")).not.toBeChecked();
+    expect(checkbox("Beta")).not.toBeChecked();
+    expect(checkbox("Alpha Gold")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Add 0 sets" })).toBeDisabled();
+    // Clearing ticks leaves the groups that were opened on screen.
+    expect(checkbox("Insert parallels (1)")).toBeChecked();
+
+    await user.click(checkbox("Beta"));
+    await startRun(user, 1);
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(1));
+    expect(requestSet).toHaveBeenCalledTimes(1);
+    expect(requestSet.mock.calls[0][0]).toMatch(/202/);
+  });
+
+  it("offers Clear all only while something is ticked", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await screen.findByText("Alpha");
+    const clear = screen.getByRole("button", { name: "Clear all" });
+    expect(clear).toBeEnabled();
+    await user.click(clear);
+    expect(clear).toBeDisabled();
+    await user.click(checkbox("Alpha"));
+    expect(clear).toBeEnabled();
+  });
+
   it("offers a table that matches no marker as Other sets, hidden and unticked", async () => {
     const user = userEvent.setup();
     const page = productPage({ inserts: [{ name: "Alpha", sid: "201" }], promos: [{ name: "Mystery One", sid: "205" }, { name: "Mystery Two", sid: "206" }] });
