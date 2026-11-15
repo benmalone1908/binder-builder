@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { CAPTURE_PATH } from "@/capture/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const { user, signIn } = useAuth();
   const navigate = useNavigate();
+  const cameFromCapture = (useLocation().state as { from?: string } | null)?.from === CAPTURE_PATH;
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -45,6 +47,11 @@ export default function Login() {
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
+            {cameFromCapture && (
+              <p className="text-sm text-muted-foreground">
+                Sign in, then go back to the page you were on and click Capture set again.
+              </p>
+            )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
