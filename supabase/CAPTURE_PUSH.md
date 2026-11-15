@@ -2,7 +2,7 @@
 
 Applies `20261116000000_library_capture.sql`.
 
-This adds where-it-came-from columns to library sets, a notes column to cards, golf as a sport, and one function that saves a captured set all-or-nothing. It deletes and rewrites nothing: every change is an addition.
+This adds where-it-came-from columns to library sets, a notes column to cards, golf as a sport, and one function that saves a captured set all-or-nothing. No data is deleted or rewritten. The one thing replaced is the rule listing the allowed sports, which is swapped for the same list plus golf.
 
 Until this push is done, the capture screen can read pages but saving a set will fail.
 
@@ -47,6 +47,17 @@ WHERE table_name = 'library_sets' AND column_name IN ('source_ref','source_url',
 -- expected: 3 rows
 ```
 
+```sql
+SELECT column_name FROM information_schema.columns
+WHERE table_name = 'library_checklist_items' AND column_name = 'notes';
+-- expected: 1 row
+```
+
+```sql
+SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'library_sets_sport_check';
+-- expected: 1 row whose text includes 'golf'
+```
+
 ## Regenerate the types
 
 From the repository root:
@@ -61,7 +72,7 @@ Then check what changed:
 git diff --stat
 ```
 
-It should show no change beyond formatting. If it shows real differences, do not commit them; tell Claude.
+It should show no change beyond formatting. If it shows real differences, do not commit them; paste the output of `git diff src/integrations/supabase/types.ts` to Claude.
 
 ## If the push fails
 
