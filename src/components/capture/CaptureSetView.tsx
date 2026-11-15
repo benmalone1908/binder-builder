@@ -236,11 +236,8 @@ function SetBody({ checklist, page }: { checklist: CapturedChecklist; page: Page
       )}
 
       {openId && (
-        // The capture screen is a small window, so the library opens in a normal tab beside it.
         <Button asChild variant="outline">
-          <Link to={`/library/${openId}`} target="_blank" rel="noopener noreferrer">
-            Open in library
-          </Link>
+          <Link to={`/library/${openId}`}>Open in library</Link>
         </Button>
       )}
 

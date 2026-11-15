@@ -124,11 +124,13 @@ function ProductView({
   requestSet,
   sourceOpen,
   gapMs,
+  onBusyChange,
 }: {
   product: CapturedProduct;
   requestSet: (url: string) => Promise<PageCapture>;
   sourceOpen: boolean;
   gapMs: number;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const { reload } = useMySets();
   const rows = useMemo(() => rowsOf(product), [product]);
@@ -155,6 +157,12 @@ function ProductView({
       mountedRef.current = false;
     };
   }, []);
+
+  // Whoever holds this view (the capture dialog) must not close it in the middle of a run.
+  useEffect(() => {
+    onBusyChange?.(running);
+    return () => onBusyChange?.(false);
+  }, [running, onBusyChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -397,12 +405,14 @@ export function CaptureProductView({
   requestSet,
   sourceOpen,
   gapMs = GAP_MS,
+  onBusyChange,
 }: {
   page: PageCapture;
   requestSet: (url: string) => Promise<PageCapture>;
   sourceOpen: boolean;
   // Only tests change this.
   gapMs?: number;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   // The page came from another site, so a shape this reader cannot follow must not blank the screen.
   const product = useMemo(() => {
@@ -415,5 +425,14 @@ export function CaptureProductView({
 
   if (!product) return <p>Couldn't read this page.</p>;
   // Keyed by address so capturing the same product again keeps its queue, and another product starts fresh.
-  return <ProductView key={page.url} product={product} requestSet={requestSet} sourceOpen={sourceOpen} gapMs={gapMs} />;
+  return (
+    <ProductView
+      key={page.url}
+      product={product}
+      requestSet={requestSet}
+      sourceOpen={sourceOpen}
+      gapMs={gapMs}
+      onBusyChange={onBusyChange}
+    />
+  );
 }

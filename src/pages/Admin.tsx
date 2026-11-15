@@ -1,9 +1,18 @@
+import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ReferenceDataTab } from "@/components/admin/ReferenceDataTab";
 import { UsersTab } from "@/components/admin/UsersTab";
 import { SetLibraryTab } from "@/components/admin/SetLibraryTab";
 
-export default function Admin() {
+const TABS = ["users", "reference", "library"] as const;
+type AdminTab = (typeof TABS)[number];
+
+export default function Admin({ defaultTab = "users" }: { defaultTab?: AdminTab }) {
+  // The capture dialog sits over the Set library and closes back onto it, so the opening tab
+  // can be asked for by the caller or in the address.
+  const [params] = useSearchParams();
+  const initialTab = TABS.find((tab) => tab === params.get("tab")) ?? defaultTab;
+
   return (
     <div className="space-y-6">
       <div>
@@ -13,7 +22,7 @@ export default function Admin() {
         </p>
       </div>
 
-      <Tabs defaultValue="users">
+      <Tabs defaultValue={initialTab}>
         <TabsList>
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="reference">Reference data</TabsTrigger>

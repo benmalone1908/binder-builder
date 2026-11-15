@@ -75,14 +75,8 @@ describe("capture button", () => {
 
   it("opens the capture screen at once and sends one page when the screen is ready", async () => {
     const { posted, open } = start();
-    // A compact window beside the page, not a full tab: the page stays in view while sets are read.
-    const [url, name, features] = open.mock.calls[0];
-    expect(url).toBe(`${APP}/admin/capture`);
-    // Not the name the full-tab button used: a tab left open from that one would be reused as it is.
-    expect(name).toBe("bindered_capture_window");
-    expect(features).toMatch(/\bpopup\b/);
-    expect(features).toMatch(/\bwidth=600\b/);
-    expect(features).toMatch(/\bheight=760\b/);
+    // An ordinary tab: a sized window is turned into a tab anyway when the browser is full-screen.
+    expect(open).toHaveBeenCalledWith(`${APP}/admin/capture`, "bindered_capture");
     send(APP, { type: MSG.ready });
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ type: MSG.page, version: BUTTON_VERSION });

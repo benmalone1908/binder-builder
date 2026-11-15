@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { ChannelStatus } from "@/capture/useCaptureChannel";
 import type { PageCapture } from "@/capture/types";
 import { cardRow, checklistPage, productPage } from "@/capture/fixtures";
@@ -14,36 +15,108 @@ const channel = vi.hoisted(() => ({
 }));
 vi.mock("@/capture/useCaptureChannel", () => ({ useCaptureChannel: () => channel.value }));
 
+const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast: toasts }));
+
+// The Admin page has its own data; here it only has to be what sits behind the dialog.
+vi.mock("./Admin", () => ({
+  default: ({ defaultTab }: { defaultTab?: string }) => <p>admin page: {defaultTab}</p>,
+}));
+
 // The set view has its own tests; here it only has to be the one the screen picks.
 vi.mock("@/components/capture/CaptureSetView", () => ({
   CaptureSetView: ({ page }: { page: PageCapture }) => <p>set view: {page.headings[0]}</p>,
 }));
 
 vi.mock("@/components/capture/CaptureProductView", () => ({
-  CaptureProductView: ({ page, requestSet, sourceOpen }: { page: PageCapture; requestSet: unknown; sourceOpen: boolean }) => (
-    <p>
-      product view: {page.headings[0]} · {String(requestSet === channel.value.requestSet)} · {String(sourceOpen)}
-    </p>
+  CaptureProductView: ({
+    page,
+    requestSet,
+    sourceOpen,
+    onBusyChange,
+  }: {
+    page: PageCapture;
+    requestSet: unknown;
+    sourceOpen: boolean;
+    onBusyChange?: (busy: boolean) => void;
+  }) => (
+    <div>
+      <p>
+        product view: {page.headings[0]} · {String(requestSet === channel.value.requestSet)} · {String(sourceOpen)}
+      </p>
+      <button onClick={() => onBusyChange?.(true)}>start a run</button>
+      <button onClick={() => onBusyChange?.(false)}>finish the run</button>
+    </div>
   ),
 }));
 
 import AdminCapture from "./AdminCapture";
 
-function show(status: ChannelStatus, page: PageCapture | null = null) {
-  channel.value = { ...channel.value, status, page };
-  render(<AdminCapture />);
+function Where() {
+  const location = useLocation();
+  return <p>{`at ${location.pathname}${location.search}`}</p>;
 }
 
+const tree = () => (
+  <MemoryRouter initialEntries={["/admin/capture"]}>
+    <Routes>
+      <Route path="/admin/capture" element={<AdminCapture />} />
+      <Route path="/admin" element={<Where />} />
+    </Routes>
+  </MemoryRouter>
+);
+
+function show(status: ChannelStatus, page: PageCapture | null = null) {
+  channel.value = { ...channel.value, status, page };
+  return render(tree());
+}
+
+const aSet = () => checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] })] });
+
 describe("AdminCapture", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
 
+  it("shows the capture in a dialog on top of the Admin page's Set library", () => {
+    show("received", aSet());
+    expect(screen.getByText("admin page: library")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Capture a set" });
+    expect(within(dialog).getByText("set view: 2031 Sample Series One")).toBeInTheDocument();
+  });
+
+  it("goes to the Set library when the address was opened directly, where the button is offered", () => {
+    show("no-opener");
+    expect(screen.getByText("at /admin?tab=library")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("closes onto the Set library", () => {
+    show("received", aSet());
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByText("at /admin?tab=library")).toBeInTheDocument();
+  });
+
+  it("stays open while sets are being added, and says why", () => {
+    show("received", productPage({ inserts: [{ name: "Alpha" }, { name: "Beta" }] }));
+    fireEvent.click(screen.getByRole("button", { name: "start a run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("dialog", { name: "Capture a set" })).toBeInTheDocument();
+    expect(toasts.error).toHaveBeenCalledWith("Sets are still being added. Wait for them to finish before closing.");
+
+    fireEvent.click(screen.getByRole("button", { name: "finish the run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByText("at /admin?tab=library")).toBeInTheDocument();
+  });
+
   it("offers a way on after twenty seconds of waiting, until a page arrives", () => {
     vi.useFakeTimers();
-    const { rerender } = render(<AdminCapture />);
     channel.value = { ...channel.value, status: "waiting", page: null };
-    rerender(<AdminCapture />);
+    const { rerender } = render(tree());
     const hint = /Still waiting\. Long sets take a while to read/;
     act(() => {
       vi.advanceTimersByTime(19_000);
@@ -55,29 +128,9 @@ describe("AdminCapture", () => {
     expect(screen.getByText(hint)).toBeInTheDocument();
     expect(screen.getByText(/click Capture set again/)).toBeInTheDocument();
 
-    channel.value = {
-      ...channel.value,
-      status: "received",
-      page: checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }),
-    };
-    rerender(<AdminCapture />);
+    channel.value = { ...channel.value, status: "received", page: aSet() };
+    rerender(tree());
     expect(screen.queryByText(hint)).not.toBeInTheDocument();
-  });
-
-  it("explains the button when the tab was opened directly", () => {
-    show("no-opener");
-    expect(screen.getByText(/This screen is filled by the Capture set button/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Capture set" })).toBeInTheDocument();
-  });
-
-  it("gives a way back to Admin when the tab was opened directly, since the screen has no app header", () => {
-    show("no-opener");
-    expect(screen.getByRole("link", { name: "Back to Admin" })).toHaveAttribute("href", "/admin");
-  });
-
-  it("offers no way back while a capture is on screen, so the small window is not navigated away", () => {
-    show("received", checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }));
-    expect(screen.queryByRole("link", { name: "Back to Admin" })).not.toBeInTheDocument();
   });
 
   it("says it is reading while waiting", () => {
@@ -98,7 +151,7 @@ describe("AdminCapture", () => {
   });
 
   it("hands a checklist to the set view", () => {
-    show("received", checklistPage({ rows: [cardRow({ number: "1", people: ["Ann Archer"] })] }));
+    show("received", aSet());
     expect(screen.getByText("set view: 2031 Sample Series One")).toBeInTheDocument();
   });
 

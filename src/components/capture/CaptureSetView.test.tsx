@@ -86,9 +86,8 @@ describe("CaptureSetView", () => {
     expect(toasts.success).toHaveBeenCalledWith("Added 2031 Sample Series One · 2 cards");
     const open = await screen.findByRole("link", { name: "Open in library" });
     expect(open).toHaveAttribute("href", "/library/new-1");
-    // The capture screen is a small window; the library opens in a normal tab.
-    expect(open).toHaveAttribute("target", "_blank");
-    expect(open).toHaveAttribute("rel", "noopener noreferrer");
+    // The capture is a dialog in an ordinary tab, so the library opens in place.
+    expect(open).not.toHaveAttribute("target");
   });
 
   it("reloads my sets only when asked to add the set to them, and remembers the choice", async () => {

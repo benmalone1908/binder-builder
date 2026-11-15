@@ -197,16 +197,11 @@ const BUTTON_SOURCE = String.raw`(function (APP, VERSION, MSG) {
     return next();
   }
 
-  // The window has to open inside the click itself, or the browser blocks it. It is a compact
-  // window at the right of the screen so the page it reads from stays in view beside it.
-  var scr = window.screen || {};
-  var winLeft = (scr.availLeft || 0) + Math.max(0, (scr.availWidth || 0) - 620);
-  var winTop = (scr.availTop || 0) + 40;
-  // The name differs from the one the full-tab button used: the browser reuses an open window
-  // of the same name as it is, so a tab left over from that button would have stayed a tab.
-  var w = window.open(APP + '${CAPTURE_PATH}', 'bindered_capture_window', 'popup=yes,width=600,height=760,left=' + winLeft + ',top=' + winTop);
+  // The new tab has to open inside the click itself, or the browser blocks it. It is an ordinary
+  // tab, not a sized window: a full-screen browser turns sized windows into tabs anyway.
+  var w = window.open(APP + '${CAPTURE_PATH}', 'bindered_capture');
   if (!w) {
-    alert('Bindered: the browser blocked the capture window. Allow pop-ups for this site, then click the button again.');
+    alert('Bindered: the browser blocked the new tab. Allow pop-ups for this site, then click the button again.');
     return;
   }
 

@@ -281,6 +281,17 @@ describe("CaptureProductView", () => {
     await waitFor(() => expect(screen.getAllByText("2 cards")).toHaveLength(3));
   });
 
+  it("reports when a run starts and when it ends, so the screen can stay open meanwhile", async () => {
+    const user = userEvent.setup();
+    const onBusyChange = vi.fn();
+    const requestSet = vi.fn(async (url: string) => setPageFor(url));
+    render(<CaptureProductView page={product()} requestSet={requestSet} sourceOpen gapMs={0} onBusyChange={onBusyChange} />);
+    await startRun(user);
+    await waitFor(() => expect(data.importCapturedSet).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(false));
+    expect(onBusyChange).toHaveBeenCalledWith(true);
+  });
+
   it("passes the variations and my-sets choices to the save", async () => {
     const user = userEvent.setup();
     renderView();
