@@ -78,7 +78,8 @@ describe("capture button", () => {
     // A compact window beside the page, not a full tab: the page stays in view while sets are read.
     const [url, name, features] = open.mock.calls[0];
     expect(url).toBe(`${APP}/admin/capture`);
-    expect(name).toBe("bindered_capture");
+    // Not the name the full-tab button used: a tab left open from that one would be reused as it is.
+    expect(name).toBe("bindered_capture_window");
     expect(features).toMatch(/\bpopup\b/);
     expect(features).toMatch(/\bwidth=600\b/);
     expect(features).toMatch(/\bheight=760\b/);

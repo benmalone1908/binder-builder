@@ -202,7 +202,9 @@ const BUTTON_SOURCE = String.raw`(function (APP, VERSION, MSG) {
   var scr = window.screen || {};
   var winLeft = (scr.availLeft || 0) + Math.max(0, (scr.availWidth || 0) - 620);
   var winTop = (scr.availTop || 0) + 40;
-  var w = window.open(APP + '${CAPTURE_PATH}', 'bindered_capture', 'popup=yes,width=600,height=760,left=' + winLeft + ',top=' + winTop);
+  // The name differs from the one the full-tab button used: the browser reuses an open window
+  // of the same name as it is, so a tab left over from that button would have stayed a tab.
+  var w = window.open(APP + '${CAPTURE_PATH}', 'bindered_capture_window', 'popup=yes,width=600,height=760,left=' + winLeft + ',top=' + winTop);
   if (!w) {
     alert('Bindered: the browser blocked the capture window. Allow pop-ups for this site, then click the button again.');
     return;
