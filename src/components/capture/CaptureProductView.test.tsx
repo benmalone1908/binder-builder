@@ -144,7 +144,8 @@ describe("CaptureProductView", () => {
     renderView();
     const bar = (await addButton(3)).parentElement!;
     // jsdom has no layout, so the pinning itself can only be checked by its classes.
-    expect(bar).toHaveClass("sticky", "bottom-0", "bg-background");
+    // The bar reaches through the dialog's own padding, or the list shows in a strip beneath it.
+    expect(bar).toHaveClass("sticky", "-bottom-6", "-mb-6", "pb-6", "bg-background");
   });
 
   it("unticks everything with Clear all, so only what is ticked afterwards is added", async () => {

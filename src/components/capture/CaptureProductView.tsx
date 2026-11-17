@@ -362,8 +362,10 @@ function ProductView({
           )}
 
           {/* Pinned to the bottom of whatever scrolls (the capture dialog): at the end of a long
-              list the count changed off screen as sets were ticked. */}
-          <div className="sticky bottom-0 z-10 border-t bg-background py-3">
+              list the count changed off screen as sets were ticked. The dialog has 1.5rem of
+              padding, and a bar pinned at 0 stops short of it and lets the list show beneath; the
+              negative offset and margin carry the bar's own padding down to the dialog's edge. */}
+          <div className="sticky -bottom-6 z-10 -mb-6 border-t bg-background pb-6 pt-3">
             <Button onClick={() => setConfirming(true)} disabled={!loaded || chosen.length === 0 || !brandReady || running}>
               {`Add ${plural(chosen.length)}`}
             </Button>
