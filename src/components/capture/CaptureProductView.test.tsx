@@ -140,6 +140,13 @@ describe("CaptureProductView", () => {
     expect(screen.queryByText("Promo One")).not.toBeInTheDocument();
   });
 
+  it("keeps the Add button in a bar pinned to the bottom, so its count is in view while the list scrolls", async () => {
+    renderView();
+    const bar = (await addButton(3)).parentElement!;
+    // jsdom has no layout, so the pinning itself can only be checked by its classes.
+    expect(bar).toHaveClass("sticky", "bottom-0", "bg-background");
+  });
+
   it("unticks everything with Clear all, so only what is ticked afterwards is added", async () => {
     const user = userEvent.setup();
     const { requestSet } = renderView();

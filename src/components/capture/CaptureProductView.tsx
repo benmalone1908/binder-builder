@@ -361,9 +361,13 @@ function ProductView({
             </div>
           )}
 
-          <Button onClick={() => setConfirming(true)} disabled={!loaded || chosen.length === 0 || !brandReady || running}>
-            {`Add ${plural(chosen.length)}`}
-          </Button>
+          {/* Pinned to the bottom of whatever scrolls (the capture dialog): at the end of a long
+              list the count changed off screen as sets were ticked. */}
+          <div className="sticky bottom-0 z-10 border-t bg-background py-3">
+            <Button onClick={() => setConfirming(true)} disabled={!loaded || chosen.length === 0 || !brandReady || running}>
+              {`Add ${plural(chosen.length)}`}
+            </Button>
+          </div>
 
           <AlertDialog open={confirming} onOpenChange={setConfirming}>
             <AlertDialogContent>
