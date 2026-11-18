@@ -139,6 +139,7 @@ export type Database = {
           display_order: number | null
           id: string
           library_set_id: string
+          notes: string | null
           parallel: string | null
           parallel_print_run: string | null
           player_name: string
@@ -155,6 +156,7 @@ export type Database = {
           display_order?: number | null
           id?: string
           library_set_id: string
+          notes?: string | null
           parallel?: string | null
           parallel_print_run?: string | null
           player_name: string
@@ -171,6 +173,7 @@ export type Database = {
           display_order?: number | null
           id?: string
           library_set_id?: string
+          notes?: string | null
           parallel?: string | null
           parallel_print_run?: string | null
           player_name?: string
@@ -197,12 +200,15 @@ export type Database = {
           cover_image_url: string | null
           created_at: string
           id: string
+          imported_at: string | null
           insert_set_name: string | null
           name: string
           notes: string | null
           parent_set_id: string | null
           product_line: string
           set_type: Database["public"]["Enums"]["set_type"]
+          source_ref: string | null
+          source_url: string | null
           sport: string
           updated_at: string
           year: number
@@ -212,12 +218,15 @@ export type Database = {
           cover_image_url?: string | null
           created_at?: string
           id?: string
+          imported_at?: string | null
           insert_set_name?: string | null
           name: string
           notes?: string | null
           parent_set_id?: string | null
           product_line: string
           set_type?: Database["public"]["Enums"]["set_type"]
+          source_ref?: string | null
+          source_url?: string | null
           sport?: string
           updated_at?: string
           year: number
@@ -227,12 +236,15 @@ export type Database = {
           cover_image_url?: string | null
           created_at?: string
           id?: string
+          imported_at?: string | null
           insert_set_name?: string | null
           name?: string
           notes?: string | null
           parent_set_id?: string | null
           product_line?: string
           set_type?: Database["public"]["Enums"]["set_type"]
+          source_ref?: string | null
+          source_url?: string | null
           sport?: string
           updated_at?: string
           year?: number
@@ -471,6 +483,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      import_library_set: {
+        Args: {
+          p_add_to_my_sets?: boolean
+          p_cards: Json
+          p_set: Json
+        }
+        Returns: Json
+      }
       is_admin: { Args: never; Returns: boolean }
     }
     Enums: {

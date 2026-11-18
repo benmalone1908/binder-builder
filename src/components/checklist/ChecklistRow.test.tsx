@@ -14,6 +14,7 @@ const item: ChecklistItem = {
   display_order: null,
   id: "i1",
   library_set_id: "s1",
+  notes: null,
   parallel: "Gold",
   parallel_print_run: "50",
   player_name: "Mike Trout",
@@ -49,6 +50,54 @@ describe("ChecklistRow", () => {
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("Mike Trout")).toBeInTheDocument();
     expect(screen.getByText("Angels")).toBeInTheDocument();
+  });
+
+  it("shows a card's note beside the player", () => {
+    renderRow({ item: { ...item, notes: "RC" } });
+    expect(screen.getByText("RC").parentElement).toContainElement(screen.getByText("Mike Trout"));
+  });
+
+  it("renders the note as text, never as HTML", () => {
+    renderRow({ item: { ...item, notes: "<b>VAR</b>" } });
+    expect(screen.getByText("<b>VAR</b>")).toBeInTheDocument();
+    expect(document.querySelector("b")).toBeNull();
+  });
+
+  it("gives the note a title equal to its trimmed text", () => {
+    renderRow({ item: { ...item, notes: "  VAR: Night photo " } });
+    expect(screen.getByTitle("VAR: Night photo")).toHaveTextContent("VAR: Night photo");
+  });
+
+  it("adds nothing when the card has no note", () => {
+    const { container } = renderRow();
+    expect(container.querySelector("[title]")).toBeNull();
+    expect(screen.getByText("Mike Trout").closest("td")).toHaveTextContent(/^Mike TroutAngels$/);
+    expect(screen.getByText("Mike Trout").parentElement?.className).toBe("flex flex-col");
+  });
+
+  it.each([["empty", ""], ["whitespace-only", "   "]])("renders no note element for an %s note", (_l, notes) => {
+    const { container } = renderRow({ item: { ...item, notes } });
+    expect(container.querySelector("[title]")).toBeNull();
+    expect(screen.getByText("Mike Trout").parentElement?.className).toBe("flex flex-col");
+  });
+
+  it("truncates the player name on one line when a note is present", () => {
+    renderRow({ item: { ...item, notes: "RC" } });
+    expect(screen.getByText("Mike Trout")).toHaveClass("min-w-0", "truncate");
+    expect(screen.getByText("RC")).toHaveClass("shrink-0");
+  });
+
+  it("keeps the note out of the inline edit field", async () => {
+    renderRow({ isAdmin: true, item: { ...item, notes: "RC" } });
+    await userEvent.click(screen.getByText("Mike Trout"));
+    expect(screen.getByRole("textbox")).toHaveValue("Mike Trout");
+    expect(screen.getByRole("textbox").parentElement?.className).toBe("flex flex-col");
+    expect(screen.queryByText("RC")).not.toBeInTheDocument();
+  });
+
+  it("does not show the note in the parallel variant", () => {
+    renderRow({ variant: "parallel", item: { ...item, notes: "RC" } });
+    expect(screen.queryByText("RC")).not.toBeInTheDocument();
   });
 
   it("has no edit pencil and no edit mode for non-admins", async () => {
