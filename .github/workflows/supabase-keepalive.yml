@@ -1,10 +1,13 @@
 name: Supabase keep-alive
 
-# Free-tier Supabase projects pause after 7 days without activity. Two pings a
-# week keeps the longest quiet gap at four days.
+# Supabase pauses a free-tier project with low database activity over a week, and its
+# docs put the bar at "a few user requests to the database each day". Twice a week was
+# tried first and the project was paused anyway, so this runs three times every day and
+# the script makes several reads each time. Scheduled runs often start hours late, which
+# is why the times are spread across the day rather than relied on exactly.
 on:
   schedule:
-    - cron: "23 14 * * 1,4" # Mondays and Thursdays, 14:23 UTC
+    - cron: "17 5,13,21 * * *" # every day at 05:17, 13:17 and 21:17 UTC
   workflow_dispatch: # lets the ping be run by hand from the Actions tab
 
 permissions:
